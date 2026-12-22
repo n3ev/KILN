@@ -24,4 +24,16 @@ jobs:
       - run: pnpm test:coverage
       - run: pnpm eval
       - run: pnpm build
+      # @playwright/test ships no browser. The headless shell is the build the
+      # suite launches and the one the visual baselines were rendered with.
+      - run: pnpm exec playwright install --with-deps --only-shell chromium
       - run: pnpm test:e2e
+      - uses: actions/upload-artifact@v4
+        if: ${{ failure() }}
+        with:
+          name: playwright-report
+          path: |
+            playwright-report/
+            test-results/
+          if-no-files-found: ignore
+          retention-days: 14
