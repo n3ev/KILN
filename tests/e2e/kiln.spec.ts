@@ -280,6 +280,8 @@ for (const venture of completedVentures) {
     await expect(brand).toBeVisible();
     await expect(brand.getByText("Chosen direction")).toBeVisible();
     await brand.scrollIntoViewIfNeeded();
+    // The brand's own typefaces load on demand, after the preview appears.
+    await page.evaluate(() => document.fonts.ready.then(() => undefined));
     await expect(brand).toHaveScreenshot(`brand-preview-${venture.playbook}.png`);
   });
 }

@@ -1,0 +1,68 @@
+/*
+ * Every typeface in the design engine's catalogue, so a brand preview shows
+ * the brand's own type rather than whatever the viewer has installed.
+ *
+ * One Latin file per weight used. The browser fetches a file only when a
+ * preview names that family. All are OFL-1.1; each package carries its licence.
+ */
+@font-face { font-family: "Alegreya Sans"; font-weight: 400; font-display: swap; src: url("~@fontsource/alegreya-sans/files/alegreya-sans-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "Alegreya Sans"; font-weight: 500; font-display: swap; src: url("~@fontsource/alegreya-sans/files/alegreya-sans-latin-500-normal.woff2") format("woff2"); }
+@font-face { font-family: "Alegreya"; font-weight: 100 900; font-display: swap; src: url("~@fontsource-variable/alegreya/files/alegreya-latin-wght-normal.woff2") format("woff2"); }
+@font-face { font-family: "Anton"; font-weight: 400; font-display: swap; src: url("~@fontsource/anton/files/anton-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "Archivo Expanded"; font-weight: 100 900; font-stretch: 125%; font-display: swap; src: url("~@fontsource-variable/archivo/files/archivo-latin-wdth-normal.woff2") format("woff2"); }
+@font-face { font-family: "Archivo"; font-weight: 100 900; font-display: swap; src: url("~@fontsource-variable/archivo/files/archivo-latin-wght-normal.woff2") format("woff2"); }
+@font-face { font-family: "Baloo 2"; font-weight: 100 900; font-display: swap; src: url("~@fontsource-variable/baloo-2/files/baloo-2-latin-wght-normal.woff2") format("woff2"); }
+@font-face { font-family: "Barlow"; font-weight: 400; font-display: swap; src: url("~@fontsource/barlow/files/barlow-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "Barlow"; font-weight: 600; font-display: swap; src: url("~@fontsource/barlow/files/barlow-latin-600-normal.woff2") format("woff2"); }
+@font-face { font-family: "Be Vietnam Pro"; font-weight: 400; font-display: swap; src: url("~@fontsource/be-vietnam-pro/files/be-vietnam-pro-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "Be Vietnam Pro"; font-weight: 500; font-display: swap; src: url("~@fontsource/be-vietnam-pro/files/be-vietnam-pro-latin-500-normal.woff2") format("woff2"); }
+@font-face { font-family: "Bebas Neue"; font-weight: 400; font-display: swap; src: url("~@fontsource/bebas-neue/files/bebas-neue-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "Bricolage Grotesque"; font-weight: 100 900; font-display: swap; src: url("~@fontsource-variable/bricolage-grotesque/files/bricolage-grotesque-latin-wght-normal.woff2") format("woff2"); }
+@font-face { font-family: "Crimson Pro"; font-weight: 100 900; font-display: swap; src: url("~@fontsource-variable/crimson-pro/files/crimson-pro-latin-wght-normal.woff2") format("woff2"); }
+@font-face { font-family: "DM Mono"; font-weight: 400; font-display: swap; src: url("~@fontsource/dm-mono/files/dm-mono-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "DM Mono"; font-weight: 500; font-display: swap; src: url("~@fontsource/dm-mono/files/dm-mono-latin-500-normal.woff2") format("woff2"); }
+@font-face { font-family: "DM Sans"; font-weight: 100 900; font-display: swap; src: url("~@fontsource-variable/dm-sans/files/dm-sans-latin-wght-normal.woff2") format("woff2"); }
+@font-face { font-family: "EB Garamond"; font-weight: 100 900; font-display: swap; src: url("~@fontsource-variable/eb-garamond/files/eb-garamond-latin-wght-normal.woff2") format("woff2"); }
+@font-face { font-family: "Figtree"; font-weight: 100 900; font-display: swap; src: url("~@fontsource-variable/figtree/files/figtree-latin-wght-normal.woff2") format("woff2"); }
+@font-face { font-family: "Fraunces"; font-weight: 100 900; font-display: swap; src: url("~@fontsource-variable/fraunces/files/fraunces-latin-wght-normal.woff2") format("woff2"); }
+@font-face { font-family: "Fredoka"; font-weight: 100 900; font-display: swap; src: url("~@fontsource-variable/fredoka/files/fredoka-latin-wght-normal.woff2") format("woff2"); }
+@font-face { font-family: "Geist"; font-weight: 100 900; font-display: swap; src: url("~@fontsource-variable/geist/files/geist-latin-wght-normal.woff2") format("woff2"); }
+@font-face { font-family: "Gentium Book Plus"; font-weight: 400; font-display: swap; src: url("~@fontsource/gentium-book-plus/files/gentium-book-plus-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "Gentium Book Plus"; font-weight: 700; font-display: swap; src: url("~@fontsource/gentium-book-plus/files/gentium-book-plus-latin-700-normal.woff2") format("woff2"); }
+@font-face { font-family: "Hanken Grotesk"; font-weight: 100 900; font-display: swap; src: url("~@fontsource-variable/hanken-grotesk/files/hanken-grotesk-latin-wght-normal.woff2") format("woff2"); }
+@font-face { font-family: "IBM Plex Mono"; font-weight: 400; font-display: swap; src: url("~@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "IBM Plex Sans"; font-weight: 100 900; font-display: swap; src: url("~@fontsource-variable/ibm-plex-sans/files/ibm-plex-sans-latin-wght-normal.woff2") format("woff2"); }
+@font-face { font-family: "Instrument Serif"; font-weight: 400; font-display: swap; src: url("~@fontsource/instrument-serif/files/instrument-serif-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "Inter Tight"; font-weight: 100 900; font-display: swap; src: url("~@fontsource-variable/inter-tight/files/inter-tight-latin-wght-normal.woff2") format("woff2"); }
+@font-face { font-family: "Inter"; font-weight: 100 900; font-display: swap; src: url("~@fontsource-variable/inter/files/inter-latin-wght-normal.woff2") format("woff2"); }
+@font-face { font-family: "JetBrains Mono"; font-weight: 100 900; font-display: swap; src: url("~@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2") format("woff2"); }
+@font-face { font-family: "Jost"; font-weight: 100 900; font-display: swap; src: url("~@fontsource-variable/jost/files/jost-latin-wght-normal.woff2") format("woff2"); }
+@font-face { font-family: "Karla"; font-weight: 100 900; font-display: swap; src: url("~@fontsource-variable/karla/files/karla-latin-wght-normal.woff2") format("woff2"); }
+@font-face { font-family: "Lato"; font-weight: 400; font-display: swap; src: url("~@fontsource/lato/files/lato-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "Lato"; font-weight: 700; font-display: swap; src: url("~@fontsource/lato/files/lato-latin-700-normal.woff2") format("woff2"); }
+@font-face { font-family: "Libre Baskerville"; font-weight: 100 900; font-display: swap; src: url("~@fontsource-variable/libre-baskerville/files/libre-baskerville-latin-wght-normal.woff2") format("woff2"); }
+@font-face { font-family: "Libre Franklin"; font-weight: 100 900; font-display: swap; src: url("~@fontsource-variable/libre-franklin/files/libre-franklin-latin-wght-normal.woff2") format("woff2"); }
+@font-face { font-family: "Lora"; font-weight: 100 900; font-display: swap; src: url("~@fontsource-variable/lora/files/lora-latin-wght-normal.woff2") format("woff2"); }
+@font-face { font-family: "Manrope"; font-weight: 100 900; font-display: swap; src: url("~@fontsource-variable/manrope/files/manrope-latin-wght-normal.woff2") format("woff2"); }
+@font-face { font-family: "Mulish"; font-weight: 100 900; font-display: swap; src: url("~@fontsource-variable/mulish/files/mulish-latin-wght-normal.woff2") format("woff2"); }
+@font-face { font-family: "Newsreader"; font-weight: 100 900; font-display: swap; src: url("~@fontsource-variable/newsreader/files/newsreader-latin-wght-normal.woff2") format("woff2"); }
+@font-face { font-family: "Nunito Sans"; font-weight: 100 900; font-display: swap; src: url("~@fontsource-variable/nunito-sans/files/nunito-sans-latin-wght-normal.woff2") format("woff2"); }
+@font-face { font-family: "Nunito"; font-weight: 100 900; font-display: swap; src: url("~@fontsource-variable/nunito/files/nunito-latin-wght-normal.woff2") format("woff2"); }
+@font-face { font-family: "Oswald"; font-weight: 100 900; font-display: swap; src: url("~@fontsource-variable/oswald/files/oswald-latin-wght-normal.woff2") format("woff2"); }
+@font-face { font-family: "Outfit"; font-weight: 100 900; font-display: swap; src: url("~@fontsource-variable/outfit/files/outfit-latin-wght-normal.woff2") format("woff2"); }
+@font-face { font-family: "Playfair Display"; font-weight: 100 900; font-display: swap; src: url("~@fontsource-variable/playfair-display/files/playfair-display-latin-wght-normal.woff2") format("woff2"); }
+@font-face { font-family: "Poppins"; font-weight: 600; font-display: swap; src: url("~@fontsource/poppins/files/poppins-latin-600-normal.woff2") format("woff2"); }
+@font-face { font-family: "Poppins"; font-weight: 700; font-display: swap; src: url("~@fontsource/poppins/files/poppins-latin-700-normal.woff2") format("woff2"); }
+@font-face { font-family: "Public Sans"; font-weight: 100 900; font-display: swap; src: url("~@fontsource-variable/public-sans/files/public-sans-latin-wght-normal.woff2") format("woff2"); }
+@font-face { font-family: "Quicksand"; font-weight: 100 900; font-display: swap; src: url("~@fontsource-variable/quicksand/files/quicksand-latin-wght-normal.woff2") format("woff2"); }
+@font-face { font-family: "Rubik"; font-weight: 100 900; font-display: swap; src: url("~@fontsource-variable/rubik/files/rubik-latin-wght-normal.woff2") format("woff2"); }
+@font-face { font-family: "Saira Condensed"; font-weight: 600; font-display: swap; src: url("~@fontsource/saira-condensed/files/saira-condensed-latin-600-normal.woff2") format("woff2"); }
+@font-face { font-family: "Saira Condensed"; font-weight: 700; font-display: swap; src: url("~@fontsource/saira-condensed/files/saira-condensed-latin-700-normal.woff2") format("woff2"); }
+@font-face { font-family: "Saira"; font-weight: 100 900; font-display: swap; src: url("~@fontsource-variable/saira/files/saira-latin-wght-normal.woff2") format("woff2"); }
+@font-face { font-family: "Sora"; font-weight: 100 900; font-display: swap; src: url("~@fontsource-variable/sora/files/sora-latin-wght-normal.woff2") format("woff2"); }
+@font-face { font-family: "Source Sans 3"; font-weight: 100 900; font-display: swap; src: url("~@fontsource-variable/source-sans-3/files/source-sans-3-latin-wght-normal.woff2") format("woff2"); }
+@font-face { font-family: "Space Grotesk"; font-weight: 100 900; font-display: swap; src: url("~@fontsource-variable/space-grotesk/files/space-grotesk-latin-wght-normal.woff2") format("woff2"); }
+@font-face { font-family: "Space Mono"; font-weight: 400; font-display: swap; src: url("~@fontsource/space-mono/files/space-mono-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "Space Mono"; font-weight: 700; font-display: swap; src: url("~@fontsource/space-mono/files/space-mono-latin-700-normal.woff2") format("woff2"); }
+@font-face { font-family: "Syne"; font-weight: 100 900; font-display: swap; src: url("~@fontsource-variable/syne/files/syne-latin-wght-normal.woff2") format("woff2"); }
+@font-face { font-family: "Work Sans"; font-weight: 100 900; font-display: swap; src: url("~@fontsource-variable/work-sans/files/work-sans-latin-wght-normal.woff2") format("woff2"); }
