@@ -44,6 +44,15 @@ runs an embedded Postgres. The Run Theatre streams a complete build.
 | `packages/vault` | Envelope encryption, scoped credential leases |
 | `packages/mirror` | Metric ingestion and normalisation |
 
+## The build spec
+
+Comments that cite `CLAUDE.md §N` refer to the original build prompt, which is no
+longer kept in the working tree. Read it from history:
+
+```bash
+git show 306ffb0:CLAUDE.md
+```
+
 ## The rules that matter
 
 Read `docs/agent-authoring.md` before adding an agent, and the quality package's
