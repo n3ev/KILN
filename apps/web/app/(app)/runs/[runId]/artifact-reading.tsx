@@ -18,6 +18,13 @@ function ReadingValue({ value, depth = 0 }: { value: unknown; depth?: number }) 
   return <span>{String(value)}</span>;
 }
 
+/**
+ * The specimen names the brand's face but cannot assume it is installed. End on
+ * KILN's own bundled face, or an uninstalled family drops to the browser's
+ * default serif and the preview differs on every machine.
+ */
+const specimenFont = (family: string) => `${JSON.stringify(family)}, var(--k-font-sans)`;
+
 function BrandReading({ content }: { content: unknown }) {
   const parsed = BrandSystem.safeParse(content);
   if (!parsed.success) return <ReadingValue value={content} />;
@@ -26,7 +33,7 @@ function BrandReading({ content }: { content: unknown }) {
     <div className="k-brand-reading">
       <header><span>Chosen direction</span><h3>{brand.chosenName}</h3><p>{brand.visualDirection.brief}</p></header>
       <section><h4>Palette · {brand.tokens.palette.strategy}</h4><div className="k-brand-swatches">{brand.tokens.palette.ramps.flatMap((ramp) => ramp.stops.slice(0, 5).map((stop) => <div key={`${ramp.name}-${stop.step}`}><span style={{ backgroundColor: `oklch(${stop.colour.l} ${stop.colour.c} ${stop.colour.h})` }} /><small>{ramp.name} {stop.step}</small></div>))}</div></section>
-      <section><h4>Type system</h4><p className="k-brand-display" style={{ fontFamily: brand.tokens.typePairing.display.family }}>{brand.tokens.typePairing.display.family} for display</p><p style={{ fontFamily: brand.tokens.typePairing.text.family }}>{brand.tokens.typePairing.text.family} for reading · {brand.tokens.typePairing.character.replace(/-/g, " ")}</p></section>
+      <section><h4>Type system</h4><p className="k-brand-display" style={{ fontFamily: specimenFont(brand.tokens.typePairing.display.family) }}>{brand.tokens.typePairing.display.family} for display</p><p style={{ fontFamily: specimenFont(brand.tokens.typePairing.text.family) }}>{brand.tokens.typePairing.text.family} for reading · {brand.tokens.typePairing.character.replace(/-/g, " ")}</p></section>
       <section><h4>Voice in one line</h4><blockquote>{brand.voice.writes[0]}</blockquote><p>{brand.voice.attributes.map((item) => `${item.attribute}: ${item.whichMeans}`).join(" · ")}</p></section>
     </div>
   );
@@ -37,7 +44,9 @@ function StorefrontReading({ content }: { content: unknown }) {
   if (!parsed.success) return <ReadingValue value={content} />;
   const build = parsed.data;
   let previewUrl: string | undefined;
-  if (build.storefrontUrl) {
+  // A sandbox build's URL is synthetic, but its domain may belong to someone.
+  // Never load or link it.
+  if (build.storefrontUrl && !build.sandbox) {
     try {
       const url = new URL(build.storefrontUrl);
       if (url.protocol === "https:" || url.protocol === "http:") previewUrl = url.href;

@@ -3,6 +3,9 @@ import { resolve } from "node:path";
 
 const config: NextConfig = {
   reactStrictMode: true,
+  // The dev badge floats over the page and changes with compile state, so it
+  // ends up inside the Playwright baselines.
+  devIndicators: false,
   // Internal packages ship TypeScript source rather than a build artifact, so
   // there is no build step between editing a package and seeing it in the app.
   transpilePackages: [

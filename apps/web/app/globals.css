@@ -1,5 +1,13 @@
 @import "tailwindcss";
+@import "@kiln/ui/fonts.css";
 @import "@kiln/ui/tokens.css";
+
+/*
+ * Tailwind only scans this app by default. The primitives live in a workspace
+ * package reached through node_modules, which it ignores, so utilities used
+ * only there were never generated.
+ */
+@source "../../../packages/ui";
 
 /*
  * Component classes live here rather than as long Tailwind strings in JSX.

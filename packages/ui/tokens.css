@@ -36,9 +36,9 @@
   --k-info: oklch(0.7 0.09 230);
 
   /* Type. */
-  --k-font-sans: "Inter Tight", "Arial Narrow", ui-sans-serif, system-ui, sans-serif;
-  --k-font-serif: "Newsreader", "Source Serif 4", Iowan Old Style, Georgia, serif;
-  --k-font-mono: "JetBrains Mono", "SFMono-Regular", Consolas, ui-monospace, monospace;
+  --k-font-sans: "Inter Tight Variable", "Inter Tight", "Arial Narrow", ui-sans-serif, system-ui, sans-serif;
+  --k-font-serif: "Newsreader Variable", "Newsreader", "Source Serif 4", Iowan Old Style, Georgia, serif;
+  --k-font-mono: "JetBrains Mono Variable", "JetBrains Mono", "SFMono-Regular", Consolas, ui-monospace, monospace;
 
   --k-text-xs: 0.75rem;
   --k-text-sm: 0.8125rem;
