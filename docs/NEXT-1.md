@@ -1,5 +1,8 @@
 # Next session — paste this into a fresh window
 
+> Superseded by [NEXT-2.md](./NEXT-2.md). Its steps are done, except that a full
+> `pnpm bootstrap` on a machine with Docker is still not recorded anywhere.
+
 You are picking up KILN after prompt 1. Read `docs/AUDIT-1.md` (including
 **section 8**, the addendum) and `docs/HANDOFF-1.md` before doing anything else.
 

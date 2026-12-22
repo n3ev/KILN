@@ -16,7 +16,10 @@ corepack pnpm bootstrap   # Docker topology, migrations, seed, web, worker, and 
 On a fresh Node 22 machine, `bash scripts/bootstrap.sh` also works before a
 global pnpm shim exists; it resolves the pinned package manager through Corepack.
 
-Without Docker, the same command falls back to the embedded Postgres web app.
+Without Docker, point `DATABASE_URL` at any Postgres 16, or set
+`KILN_ALLOW_EMBEDDED=1` to run the web app alone on embedded Postgres, with no
+worker to execute runs. Bootstrap exits non-zero if it has none of these.
+
 For the sales/build smoke, run `pnpm demo:run`; it creates a complete physical
 venture, persists the live theatre stream, and verifies all artifacts and gates.
 
