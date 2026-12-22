@@ -9,6 +9,7 @@ import {
   type QualityGateId,
   type RunEvent,
 } from "@kiln/contracts";
+import { generateDesignTokens } from "@kiln/design-engine";
 import { synthesize } from "@kiln/model-gateway";
 import { sql } from "drizzle-orm";
 import { asServiceRole, closeDb, getDb, rowsOf, type Database } from "../client.js";
@@ -74,7 +75,7 @@ const FINISH_PHASES: readonly PhaseSeed[] = [
 const ALL_GATES: readonly QualityGateId[] = [
   "product-descriptions", "product-imagery", "no-broken-links", "no-placeholders", "lighthouse",
   "checkout-transacts", "policies-present", "email-authentication", "analytics-purchase-event",
-  "compliance-clear", "positive-contribution-margin",
+  "compliance-clear", "positive-contribution-margin", "brand-tokens-verified",
 ];
 
 const COMPLETED = [
@@ -200,9 +201,11 @@ async function seedIdentity(tx: Database, planId: string): Promise<void> {
 function artifactContent(type: ArtifactType, seed: string, oneLiner: string, gates: readonly QualityGateId[]): unknown {
   if (type === "quality_report") return passingQuality(gates);
   const generated = synthesize(ARTIFACT_SCHEMAS[type], `${seed}:${type}`);
-  return type === "venture_brief"
-    ? ARTIFACT_SCHEMAS.venture_brief.parse({ ...generated, oneLiner })
-    : generated;
+  if (type === "venture_brief") return ARTIFACT_SCHEMAS.venture_brief.parse({ ...generated, oneLiner });
+  if (type === "brand_system") {
+    return ARTIFACT_SCHEMAS.brand_system.parse({ ...generated, tokens: generateDesignTokens({ seed: `${seed}:brand` }) });
+  }
+  return generated;
 }
 
 async function seedCompleted(tx: Database, spec: (typeof COMPLETED)[number]): Promise<void> {

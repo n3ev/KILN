@@ -22,6 +22,7 @@ export const QualityGateId = z.enum([
   "email-authentication",
   "analytics-purchase-event",
   "compliance-clear",
+  "brand-tokens-verified",
   "positive-contribution-margin",
 ]);
 export type QualityGateId = z.infer<typeof QualityGateId>;

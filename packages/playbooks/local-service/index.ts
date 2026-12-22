@@ -60,7 +60,7 @@ export const localService: Playbook = {
   qualityGates: [
     "product-descriptions", "no-broken-links", "no-placeholders", "lighthouse",
     "policies-present", "email-authentication", "compliance-clear",
-    "positive-contribution-margin",
+    "positive-contribution-margin", "brand-tokens-verified",
   ],
   handoverManifest: ["domain", "dns-zone", "email-domain", "booking-account", "brand-assets", "git-repository"],
   estimatedCostMicros: 4_800_000,

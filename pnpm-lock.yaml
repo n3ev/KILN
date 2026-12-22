@@ -343,6 +343,9 @@ importers:
       '@kiln/contracts':
         specifier: workspace:*
         version: link:../contracts
+      '@kiln/design-engine':
+        specifier: workspace:*
+        version: link:../design-engine
       '@kiln/model-gateway':
         specifier: workspace:*
         version: link:../model-gateway
@@ -521,6 +524,9 @@ importers:
       '@kiln/contracts':
         specifier: workspace:*
         version: link:../contracts
+      '@kiln/design-engine':
+        specifier: workspace:*
+        version: link:../design-engine
       zod:
         specifier: 3.25.76
         version: 3.25.76

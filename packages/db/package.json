@@ -28,6 +28,7 @@
     "@electric-sql/pglite": "0.5.4",
     "@kiln/config": "workspace:*",
     "@kiln/contracts": "workspace:*",
+    "@kiln/design-engine": "workspace:*",
     "@kiln/model-gateway": "workspace:*",
     "drizzle-orm": "0.45.2",
     "postgres": "3.4.9",

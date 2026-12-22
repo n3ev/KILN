@@ -2,10 +2,11 @@ import { requireAgent } from "@kiln/agents";
 import { VentureBrief, type RunEvent } from "@kiln/contracts";
 import { ModelGateway, synthesize, type ChatRequest, type ChatResult } from "@kiln/model-gateway";
 import { physicalShopify } from "@kiln/playbooks";
-import type { ToolContext } from "@kiln/tools";
+import { buildRegistry, type ToolContext } from "@kiln/tools";
+import { redactString } from "@kiln/observability";
 import { describe, expect, it, vi } from "vitest";
 import { apply, fold } from "../events.js";
-import { runToolLoop } from "../tool-loop.js";
+import { runToolLoop, toModelContent } from "../tool-loop.js";
 import type { OrchestratorDeps, RunContextState } from "../runtime-types.js";
 
 const RUN_ID = "00000000-0000-4000-8000-000000000071";
@@ -95,5 +96,19 @@ describe("bounded agent tool loop", () => {
       "agent.completed",
     ]);
     expect(result.messages.some((message) => message.role === "tool" && message.toolCallId === "call_search")).toBe(true);
+  });
+});
+
+describe("tool results written for the model", () => {
+  it("survive the gateway's redaction as valid JSON", async () => {
+    const tool = buildRegistry().require("tokens.generate");
+    for (let i = 0; i < 25; i++) {
+      const written = toModelContent(await tool.simulate({ seed: `redaction-${i}` } as never, {} as never));
+      expect(redactString(written)).toBe(written);
+    }
+  });
+
+  it("leaves integer money amounts exact", () => {
+    expect(toModelContent({ priceMicros: 34_000_000, pct: 53.123456789012345 })).toBe('{"priceMicros":34000000,"pct":53.123457}');
   });
 });

@@ -94,7 +94,7 @@ function harness(evidence: QualityEvidence, gateway: ModelGateway = new ModelGat
     agentId: "analyst",
     seed: "runtime-full-run",
     sandbox: true,
-    grantedScopes: [],
+    grantedScopes: physicalShopify.requiredScopes,
     lease: async () => ({ id: "lease", provider: "mock", expiresAt: NOW }),
     http: { fetch: async () => { throw new Error("network is disabled in the runtime test"); } },
     logger: { debug: () => undefined, info: () => undefined, warn: () => undefined },

@@ -61,7 +61,7 @@ export const digitalProduct: Playbook = {
   qualityGates: [
     "product-descriptions", "no-broken-links", "no-placeholders", "lighthouse",
     "checkout-transacts", "policies-present", "email-authentication",
-    "analytics-purchase-event", "compliance-clear", "positive-contribution-margin",
+    "analytics-purchase-event", "compliance-clear", "positive-contribution-margin", "brand-tokens-verified",
   ],
   handoverManifest: ["domain", "stripe-account", "email-domain", "brand-assets", "git-repository"],
   estimatedCostMicros: 5_200_000,

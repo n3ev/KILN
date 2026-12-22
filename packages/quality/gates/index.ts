@@ -1,4 +1,5 @@
 import type {
+  BrandSystem,
   ComplianceReport,
   ContentSet,
   GateAssertion,
@@ -11,6 +12,7 @@ import type {
 } from "@kiln/contracts";
 import { isComplianceSatisfied } from "@kiln/contracts";
 import { slopLint } from "../slop-lint/index.js";
+import { brandAssertions } from "./brand.js";
 
 /**
  * Quality gates — CLAUDE.md §11.5.
@@ -26,6 +28,7 @@ import { slopLint } from "../slop-lint/index.js";
  */
 
 export interface GateInput {
+  readonly brand?: BrandSystem;
   readonly catalogue?: ProductCatalogue;
   readonly content?: ContentSet;
   readonly storefront?: StorefrontBuild;
@@ -305,6 +308,8 @@ export const complianceGate: Gate = (input) => {
   ]);
 };
 
+export const brandTokensGate: Gate = (input) => result("brand-tokens-verified", brandAssertions(input.brand));
+
 export const contributionMarginGate: Gate = (input) => {
   const m = input.economics;
   const positive = (m?.contributionMarginMicros ?? 0) > 0;
@@ -330,6 +335,7 @@ export const GATES: Readonly<Record<QualityGateId, Gate>> = {
   "email-authentication": emailAuthGate,
   "analytics-purchase-event": analyticsGate,
   "compliance-clear": complianceGate,
+  "brand-tokens-verified": brandTokensGate,
   "positive-contribution-margin": contributionMarginGate,
 };
 

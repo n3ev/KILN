@@ -1,4 +1,5 @@
 import {
+  BrandSystem,
   ComplianceReport,
   ContentSet,
   failedAssertions,
@@ -27,6 +28,7 @@ export async function evaluatePlaybookQuality(
   const evidence = (await deps.qualityEvidence?.(run)) ?? {};
   const artifacts = run.artifacts;
   const input: GateInput = {
+    brand: parsed(BrandSystem, artifacts["brand_system"]),
     catalogue: parsed(ProductCatalogue, artifacts["product_catalogue"]),
     content: parsed(ContentSet, artifacts["content_set"]),
     storefront: parsed(StorefrontBuild, artifacts["storefront_build"]),

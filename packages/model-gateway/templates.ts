@@ -243,8 +243,9 @@ const STRING_TEMPLATES: readonly { match: RegExp; gen: Generator }[] = [
       `${h.rng.pick(["Flat north light", "Single hard source", "Overcast daylight", "Raking side light"])} on ${h.rng.pick(["unfinished plaster", "raw timber", "mill-finish steel", "undyed linen"])}.` },
   { match: /^examples?$|^writes$|^avoids$|voiceExample|sampleLine/i, gen: (h) =>
       `${h.rng.pick(["The rest is 42mm across and sits flat.", "Dispatch is nine days, not next day.", "Each batch is fired once; the colour shifts a little.", "If it arrives wrong, we collect it and pay the postage."])}` },
-  { match: /whichMeans|^meaning$|^attribute$|^term$/i, gen: (h) =>
-      `${h.rng.pick(["Plain", "Exact", "Unhurried", "Durable"])} — ${h.rng.pick(["say the dimension before the adjective", "name the material, not the mood", "quote the wait honestly", "show the wear, not the studio"])}.` },
+  { match: /^attribute$|^term$/i, gen: (h) => h.rng.pick(["Plain", "Exact", "Unhurried", "Durable"]) },
+  { match: /whichMeans|^meaning$/i, gen: (h) =>
+      h.rng.pick(["say the dimension before the adjective", "name the material, not the mood", "quote the wait honestly", "show the wear, not the studio"]) },
   // Strategy and validation fields. Before these existed, every one of them fell
   // through to FALLBACK_SENTENCES, which put "Synthetic fixture value produced
   // for this sandboxed run." straight into customer-facing artifact copy — and

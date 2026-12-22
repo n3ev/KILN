@@ -85,7 +85,7 @@ export const physicalShopify: Playbook = {
   qualityGates: [
     "product-descriptions", "product-imagery", "no-broken-links", "no-placeholders",
     "lighthouse", "checkout-transacts", "policies-present", "email-authentication", "analytics-purchase-event",
-    "compliance-clear", "positive-contribution-margin",
+    "compliance-clear", "positive-contribution-margin", "brand-tokens-verified",
   ],
   handoverManifest: ["shopify-store", "domain", "stripe-account", "email-domain", "brand-assets", "git-repository"],
   estimatedCostMicros: 6_500_000,
