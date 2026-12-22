@@ -46,6 +46,9 @@ export default defineConfig({
     timezoneId: "UTC",
     reducedMotion: "reduce",
     viewport: { width: 1280, height: 900 },
+    // Hinting and subpixel antialiasing come from the host's font settings, so
+    // the same page differs by a few percent of pixels between machines.
+    launchOptions: { args: ["--font-render-hinting=none", "--disable-lcd-text"] },
   },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
   // Brings up the database, the worker, and the web app — see
