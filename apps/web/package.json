@@ -12,11 +12,14 @@
     "start": "next start"
   },
   "dependencies": {
+    "@fontsource-variable/inter-tight": "5.3.1",
+    "@fontsource-variable/jetbrains-mono": "5.3.1",
+    "@fontsource-variable/newsreader": "5.3.1",
     "@kiln/agents": "workspace:*",
     "@kiln/billing": "workspace:*",
     "@kiln/config": "workspace:*",
-    "@kiln/contracts": "workspace:*",
     "@kiln/connectors": "workspace:*",
+    "@kiln/contracts": "workspace:*",
     "@kiln/db": "workspace:*",
     "@kiln/design-engine": "workspace:*",
     "@kiln/jobs": "workspace:*",
@@ -39,10 +42,10 @@
     "zod": "3.25.76"
   },
   "devDependencies": {
-    "tailwindcss": "4.3.3",
     "@tailwindcss/postcss": "4.3.3",
     "@types/react": "19.0.7",
     "@types/react-dom": "19.0.3",
+    "tailwindcss": "4.3.3",
     "typescript": "5.9.3",
     "vitest": "4.1.10"
   }

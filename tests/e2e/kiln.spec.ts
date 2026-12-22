@@ -1,3 +1,5 @@
+import { generateKeyPairSync } from "node:crypto";
+import { readFile } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
 import { completedVentures, intakeFixture } from "./fixtures";
 
@@ -257,8 +259,28 @@ for (const venture of completedVentures) {
 }
 
 test("continuous export and an actionable handover start complete the customer journey", async ({ page }) => {
-  test.fixme(true, "The current UI has neither a customer export action nor an actionable handover start; /handover is informational only.");
+  await page.goto("/settings/data");
+  const downloading = page.waitForEvent("download");
+  await page.getByRole("link", { name: "Download export" }).click();
+  const download = await downloading;
+  expect(download.suggestedFilename()).toMatch(/^kiln-account-[0-9a-f-]{36}-\d{4}-\d{2}-\d{2}\.json$/);
+  expect(await readFile(await download.path(), "utf8")).toContain("Ember & Ash");
+
   await page.goto("/handover");
+  const venture = page.locator(".k-panel").filter({ has: page.getByRole("heading", { name: "Ember & Ash", exact: true }) });
+  const start = venture.getByRole("button", { name: "Start handover" });
+  // No packet can be made until the customer holds a key KILN cannot use.
+  await expect(start).toBeDisabled();
+
+  const { publicKey } = generateKeyPairSync("x25519");
+  await page.getByLabel("X25519 public key").fill(publicKey.export({ type: "spki", format: "pem" }).toString());
+  await page.getByRole("button", { name: "Register public key" }).click();
+  await expect(page.getByText(/Public key registered/)).toBeVisible();
+
+  await start.click();
+  await expect(venture.getByText(/Packet assembled and encrypted/)).toBeVisible();
+  await page.reload();
+  await expect(venture.getByText(/Latest encrypted packet: assembled/)).toBeVisible();
 });
 
 test("card decline enters grace, pauses after seven days, and recovers after payment", async ({ page }) => {

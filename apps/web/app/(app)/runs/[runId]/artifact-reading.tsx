@@ -18,6 +18,18 @@ function ReadingValue({ value, depth = 0 }: { value: unknown; depth?: number }) 
   return <span>{String(value)}</span>;
 }
 
+/**
+ * KILN does not load a venture's own faces, so name what stands in for them.
+ * Without a fallback the browser picks its default serif, which differs per
+ * machine and says nothing about the brand.
+ */
+function brandFace(face: { family: string; fallbacks: readonly string[] }): string {
+  const stack = face.fallbacks.includes("monospace")
+    ? "--k-font-mono"
+    : face.fallbacks.includes("sans-serif") ? "--k-font-sans" : "--k-font-serif";
+  return `${JSON.stringify(face.family)}, var(${stack})`;
+}
+
 function BrandReading({ content }: { content: unknown }) {
   const parsed = BrandSystem.safeParse(content);
   if (!parsed.success) return <ReadingValue value={content} />;
@@ -26,7 +38,7 @@ function BrandReading({ content }: { content: unknown }) {
     <div className="k-brand-reading">
       <header><span>Chosen direction</span><h3>{brand.chosenName}</h3><p>{brand.visualDirection.brief}</p></header>
       <section><h4>Palette · {brand.tokens.palette.strategy}</h4><div className="k-brand-swatches">{brand.tokens.palette.ramps.flatMap((ramp) => ramp.stops.slice(0, 5).map((stop) => <div key={`${ramp.name}-${stop.step}`}><span style={{ backgroundColor: `oklch(${stop.colour.l} ${stop.colour.c} ${stop.colour.h})` }} /><small>{ramp.name} {stop.step}</small></div>))}</div></section>
-      <section><h4>Type system</h4><p className="k-brand-display" style={{ fontFamily: brand.tokens.typePairing.display.family }}>{brand.tokens.typePairing.display.family} for display</p><p style={{ fontFamily: brand.tokens.typePairing.text.family }}>{brand.tokens.typePairing.text.family} for reading · {brand.tokens.typePairing.character.replace(/-/g, " ")}</p></section>
+      <section><h4>Type system</h4><p className="k-brand-display" style={{ fontFamily: brandFace(brand.tokens.typePairing.display) }}>{brand.tokens.typePairing.display.family} for display</p><p style={{ fontFamily: brandFace(brand.tokens.typePairing.text) }}>{brand.tokens.typePairing.text.family} for reading · {brand.tokens.typePairing.character.replace(/-/g, " ")}</p></section>
       <section><h4>Voice in one line</h4><blockquote>{brand.voice.writes[0]}</blockquote><p>{brand.voice.attributes.map((item) => `${item.attribute}: ${item.whichMeans}`).join(" · ")}</p></section>
     </div>
   );

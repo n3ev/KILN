@@ -44,6 +44,7 @@ else
 fi
 
 export MOCK_STREAM_JITTER_MS=0
+pnpm --filter @kiln/web build
 pnpm db:reset
 pnpm db:push
 pnpm seed
@@ -65,6 +66,11 @@ if [[ -n "${DATABASE_URL:-}" ]]; then
   done
 fi
 
+# The built app, not `next dev`. The dev server paints its own indicator into
+# full-page screenshots, and turns Playwright's caret-hiding style into a
+# hydration "issue" badge whenever a screenshot lands before React does — so
+# the visual baselines depended on timing.
+#
 # Playwright owns this process and kills its process group on teardown, which
 # is what stops the worker.
-exec pnpm --filter @kiln/web exec next dev -p 3101
+exec pnpm --filter @kiln/web exec next start -p 3101

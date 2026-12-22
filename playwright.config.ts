@@ -48,7 +48,8 @@ export default defineConfig({
   webServer: {
     command: "bash scripts/e2e-server.sh",
     url: "http://127.0.0.1:3101",
-    timeout: 180_000,
+    // Includes a production build of the web app.
+    timeout: 300_000,
     reuseExistingServer: false,
     stdout: "pipe",
     stderr: "pipe",
