@@ -1,5 +1,6 @@
 import { config } from "@kiln/config";
 import { NextResponse } from "next/server";
+import { currentStanding } from "../account-standing";
 import { currentSession, SessionAccessError } from "../session";
 import { IdentityConflict, SESSION_COOKIE, SESSION_SECONDS } from "./sessions";
 import { AuthProviderError } from "./supabase";
@@ -39,15 +40,27 @@ export function authFailure(error: unknown): Response {
   throw error;
 }
 
-/** Wraps a customer API route so refusals are JSON, not redirects or a 500. */
+/**
+ * Wraps a customer API route so refusals are JSON, not redirects or a 500.
+ *
+ * An account paused for non-payment is read-only. Routes that let someone pay,
+ * or leave with their business, opt out with `whilePaused`.
+ */
 export function signedIn<Args extends unknown[]>(
   handler: (request: Request, ...args: Args) => Promise<Response>,
+  { whilePaused = false }: { whilePaused?: boolean } = {},
 ): (request: Request, ...args: Args) => Promise<Response> {
   return async (request, ...args) => {
     if (!(await currentSession())) {
       return Response.json({ error: "Sign in to continue.", code: "signed_out" }, { status: 401, headers: NO_STORE });
     }
     try {
+      if (!whilePaused && request.method !== "GET" && (await currentStanding()).state === "paused") {
+        return Response.json(
+          { error: "This account is paused. Update your payment method on the Billing page to continue.", code: "account_paused" },
+          { status: 402, headers: NO_STORE },
+        );
+      }
       return await handler(request, ...args);
     } catch (error) {
       if (!(error instanceof SessionAccessError)) throw error;

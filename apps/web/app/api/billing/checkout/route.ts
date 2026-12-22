@@ -35,4 +35,4 @@ export const POST = signedIn(async (request: Request) => {
       { status: 422 },
     );
   }
-});
+}, { whilePaused: true });

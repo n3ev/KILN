@@ -13,6 +13,8 @@ export const ventures = pgTable(
     name: text("name").notNull(),
     archetype: archetype("archetype").notNull(),
     status: ventureStatus("status").notNull().default("draft"),
+    /** What to restore when an overdue account pays. Null unless billing paused it. */
+    billingPausedFrom: ventureStatus("billing_paused_from"),
     ownershipMode: ownershipMode("ownership_mode").notNull().default("managed"),
     /** VentureBrief, validated against @kiln/contracts on read and write. */
     brief: jsonb("brief").notNull(),

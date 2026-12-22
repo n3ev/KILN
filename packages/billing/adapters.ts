@@ -144,6 +144,9 @@ export class StripeBillingAdapter implements BillingAdapter {
 
 export function createBillingAdapter(): BillingAdapter {
   const env = config();
+  // The mock's webhook secret is in this repository, so outside a sandbox it
+  // would let anyone grant themselves a plan.
+  if (!env.STRIPE_SECRET_KEY && !env.sandbox) throw new Error("Billing is not configured. Set STRIPE_SECRET_KEY.");
   return env.STRIPE_SECRET_KEY
     ? new StripeBillingAdapter({
         secretKey: env.STRIPE_SECRET_KEY,

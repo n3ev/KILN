@@ -42,6 +42,8 @@ export const subscriptions = pgTable(
     status: text("status").notNull().default("active"),
     currentPeriodEnd: timestamp("current_period_end", { withTimezone: true }),
     cancelAt: timestamp("cancel_at", { withTimezone: true }),
+    /** Creation time of the newest Stripe event applied; older ones are ignored. */
+    syncedAt: timestamp("synced_at", { withTimezone: true }),
     createdAt: createdAt(),
   },
   (t) => [

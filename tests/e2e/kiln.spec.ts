@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import { generateKeyPairSync } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
+import { deliverStripeEvent, withDatabase } from "./billing";
 import { completedVentures, intakeFixture } from "./fixtures";
 
 /**
@@ -69,6 +70,15 @@ async function theatreSnapshot(page: Page): Promise<TheatreSnapshot> {
     events: await page.locator(".k-event-card").allTextContents(),
     artifacts: await page.locator(".k-artifact-panel .k-artifact-card").allTextContents(),
   };
+}
+
+async function signUp(page: Page, app: string, email: string): Promise<void> {
+  await page.goto(`${app}/login`);
+  await page.getByLabel("Email").fill(email);
+  await page.getByRole("button", { name: "Email me a code" }).click();
+  await page.getByLabel("Code").fill("424242");
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page).toHaveURL(`${app}/ventures`);
 }
 
 test("marketing is concrete and routes into the product", async ({ page }) => {
@@ -325,7 +335,54 @@ test("a customer exports their account, starts a handover, and opens the packet 
   expect(opened.exportData.artifacts.length).toBeGreaterThan(0);
 });
 
-test("card decline enters grace, pauses after seven days, and recovers after payment", async ({ page }) => {
-  test.fixme(true, "Prompt-one billing persists past_due, but the grace timer, read-only pause, recovery UI, and visible banner are explicit prompt-3 stubs.");
-  await page.goto("/billing");
+test("card decline enters grace, pauses after seven days, and recovers after payment", async ({ page, request }) => {
+  test.skip(!workerRuns, needsWorker);
+  test.setTimeout(150_000);
+  // Its own account: pausing the shared demo one would break every other spec.
+  const app = "http://127.0.0.1:3102";
+  const email = "late.payer@example.test";
+  await expect.poll(async () => (await request.get(`${app}/login`).catch(() => undefined))?.status(), { timeout: 90_000 }).toBe(200);
+  await signUp(page, app, email);
+
+  const { accountId, planId } = await withDatabase(async (sql) => {
+    const [account] = await sql<{ id: string }[]>`SELECT account_id AS id FROM users WHERE email = ${email}`;
+    const [plan] = await sql<{ id: string }[]>`SELECT id FROM plans WHERE name = 'Founder'`;
+    return { accountId: account!.id, planId: plan!.id };
+  });
+  const customer = `cus_${accountId}`;
+  const subscription = `sub_${accountId}`;
+  const banner = page.getByRole("main").getByRole("status");
+  const showsBilling = async (check: () => Promise<void>) => {
+    await expect(async () => {
+      await page.goto(`${app}/billing`);
+      await check();
+    }).toPass({ timeout: 30_000 });
+  };
+  const createToken = () => page.evaluate(async () =>
+    (await fetch("/api/mcp/tokens", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ label: "e2e" }) })).status);
+
+  await deliverStripeEvent(request, app, "checkout.session.completed", {
+    client_reference_id: accountId, customer, subscription, payment_status: "paid",
+    metadata: { kiln_account_id: accountId, kiln_plan_id: planId },
+  });
+  await showsBilling(async () => {
+    await expect(page.getByRole("button", { name: "Current plan" })).toBeVisible({ timeout: 1_000 });
+    await expect(banner).toHaveCount(0);
+  });
+
+  await deliverStripeEvent(request, app, "invoice.payment_failed", { customer, subscription });
+  await showsBilling(() => expect(banner).toContainText("Your last payment failed. Everything keeps working until", { timeout: 1_000 }));
+  expect(await createToken()).not.toBe(402);
+
+  // Seven days pass, and the hourly job runs.
+  await withDatabase(async (sql) => {
+    await sql`UPDATE accounts SET payment_failed_at = now() - interval '7 days' WHERE id = ${accountId}`;
+    await sql`INSERT INTO job_queue (name, payload) VALUES ('billing.maintain', '{}'::jsonb)`;
+  });
+  await showsBilling(() => expect(banner).toContainText("because payment is overdue. Nothing has been deleted.", { timeout: 1_000 }));
+  expect(await createToken()).toBe(402);
+
+  await deliverStripeEvent(request, app, "invoice.paid", { customer, subscription });
+  await showsBilling(() => expect(banner).toHaveCount(0, { timeout: 1_000 }));
+  expect(await createToken()).not.toBe(402);
 });

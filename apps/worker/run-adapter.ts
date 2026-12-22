@@ -4,6 +4,7 @@ import { ModelGateway } from "@kiln/model-gateway";
 import { logger, type Logger } from "@kiln/observability";
 import { requirePlaybook } from "@kiln/playbooks";
 import {
+  RunPausedError,
   runPlaybook,
   type OrchestratorDeps,
   type QualityEvidence,
@@ -103,7 +104,9 @@ export class PostgresRunExecutor implements RunExecutionService {
     if (state.status === "succeeded" || state.status === "cancelled") {
       return { runId: payload.runId, status: "already-terminal", artifacts: Object.keys(loaded.artifacts).length };
     }
-    if (state.status === "paused") {
+    // Checked here as well as at each boundary: a queued run has not started yet.
+    const stopped = loaded.row.accountStatus === "suspended" || loaded.row.accountStatus === "closed";
+    if (stopped || state.status === "paused") {
       return { runId: payload.runId, status: "paused", artifacts: Object.keys(loaded.artifacts).length };
     }
 
@@ -131,6 +134,9 @@ export class PostgresRunExecutor implements RunExecutionService {
       const completed = await runPlaybook(deps, initial, playbook);
       return { runId: payload.runId, status: "succeeded", artifacts: Object.keys(completed.artifacts).length };
     } catch (error) {
+      if (error instanceof RunPausedError) {
+        return { runId: payload.runId, status: "paused", artifacts: Object.keys(loaded.artifacts).length };
+      }
       if (error instanceof CheckpointPendingError) {
         return { runId: payload.runId, status: "waiting-on-checkpoint", artifacts: Object.keys(loaded.artifacts).length };
       }

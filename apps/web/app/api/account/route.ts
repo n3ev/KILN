@@ -44,4 +44,4 @@ export const DELETE = signedIn(async (request: Request) => {
     }
     throw error;
   }
-});
+}, { whilePaused: true });

@@ -1,5 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { StandingBanner } from "./standing-banner";
+import { currentStanding } from "../../lib/account-standing";
 import { listVentures } from "../../lib/queries";
 import { isOperator, requireSession } from "../../lib/session";
 
@@ -10,7 +12,7 @@ export const dynamic = "force-dynamic";
 
 export default async function AppLayout({ children }: { children: ReactNode }) {
   const session = await requireSession();
-  const ventures = await listVentures();
+  const [ventures, standing] = await Promise.all([listVentures(), currentStanding()]);
 
   return (
     <div className="k-shell">
@@ -52,7 +54,10 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
         </div>
       </aside>
 
-      <main className="k-main">{children}</main>
+      <main className="k-main">
+        <StandingBanner standing={standing} />
+        {children}
+      </main>
     </div>
   );
 }

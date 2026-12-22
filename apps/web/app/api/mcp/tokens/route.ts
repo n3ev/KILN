@@ -55,4 +55,4 @@ export const DELETE = signedIn(async (request: Request) => {
   if (!parsed.success) return Response.json({ error: "Invalid token id" }, { status: 400 });
   const revoked = await revokeMcpToken(session.accountId, parsed.data.tokenId);
   return Response.json({ revoked }, { status: revoked ? 200 : 404 });
-});
+}, { whilePaused: true });

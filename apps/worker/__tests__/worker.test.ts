@@ -66,14 +66,15 @@ function services() {
     }),
   );
   const billing = vi.fn(async (_eventId: string) => true);
+  const maintain = vi.fn(async () => ({ paused: 0, noticed: 0 }));
   const value: JobServices = {
     run: { execute: run },
     mirror: { reconcile: mirror },
     rotation: { rotate: rotation },
     escrow: { schedule: escrow },
-    billing: { process: billing },
+    billing: { process: billing, maintain },
   };
-  return { value, run, mirror, rotation, escrow, billing };
+  return { value, run, mirror, rotation, escrow, billing, maintain };
 }
 
 describe("worker job registry", () => {
@@ -105,6 +106,7 @@ describe("worker job registry", () => {
         scheduledFor: "2026-09-01T00:00:00.000Z",
       }),
       queue.enqueue(JOB_NAMES.billingStripeEvent, { eventId: ids.stripeEventId }),
+      queue.enqueue(JOB_NAMES.billingMaintain, {}),
     ]);
 
     for (let index = 0; index < jobIds.length; index++) {
@@ -123,6 +125,7 @@ describe("worker job registry", () => {
     });
     expect(fakes.escrow).toHaveBeenCalledOnce();
     expect(fakes.billing).toHaveBeenCalledWith(ids.stripeEventId);
+    expect(fakes.maintain).toHaveBeenCalledOnce();
     for (const id of jobIds) expect(queue.get(id)?.status).toBe("completed");
   });
 

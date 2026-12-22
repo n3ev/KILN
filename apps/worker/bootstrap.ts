@@ -6,8 +6,9 @@ import {
   type EscrowScheduler,
   type RotationRequest,
 } from "@kiln/connectors";
-import { processStripeEvent } from "@kiln/billing";
+import { processStripeEvent, sweepDunning } from "@kiln/billing";
 import { config } from "@kiln/config";
+import { asServiceRole, getDb } from "@kiln/db";
 import { PostgresJobQueue, type JobHandler, type JobQueue } from "@kiln/jobs";
 import { MirrorReconciler, PostgresMirrorStore } from "@kiln/mirror";
 import { rotate as rotateCredential } from "@kiln/vault";
@@ -67,7 +68,10 @@ export function createDefaultWorkerRuntime(signal?: AbortSignal): DefaultWorkerR
     escrow: new ConnectorEscrowSchedulingService(
       cfg.sandbox ? new MockEscrowScheduler() : new LiveEscrowSchedulerStub(),
     ),
-    billing: { process: (eventId: string) => processStripeEvent(eventId) },
+    billing: {
+      process: (eventId: string) => processStripeEvent(eventId),
+      maintain: async () => asServiceRole(await getDb(), (tx) => sweepDunning(tx)),
+    },
   };
   return {
     queue,

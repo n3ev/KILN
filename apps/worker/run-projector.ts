@@ -76,7 +76,7 @@ export async function projectRunEvent(
       `);
       await tx.execute(sql`
         UPDATE runs SET status = 'running', current_phase = ${event.key}, ended_at = NULL
-        WHERE id = ${runId} AND status <> 'cancelled'
+        WHERE id = ${runId} AND status NOT IN ('cancelled', 'paused')
       `);
       return;
     case "phase.succeeded":

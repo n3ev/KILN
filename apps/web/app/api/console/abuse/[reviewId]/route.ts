@@ -18,4 +18,4 @@ export const POST = signedIn(async (request: Request, { params }: { params: Prom
   return decided
     ? Response.json({ decided: true }, { headers: { "cache-control": "no-store" } })
     : Response.json({ error: "Pending review not found." }, { status: 404 });
-});
+}, { whilePaused: true });

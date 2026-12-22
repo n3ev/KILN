@@ -13,6 +13,11 @@ export const accounts = pgTable(
     autonomyDefault: autonomyLevel("autonomy_default").notNull().default("guided"),
     stripeCustomerId: text("stripe_customer_id"),
     budgetWeeklyCents: integer("budget_weekly_cents").notNull().default(0),
+    /** First failure of the unpaid invoice; the grace period counts from here. */
+    paymentFailedAt: timestamp("payment_failed_at", { withTimezone: true }),
+    /** Set only when billing suspended the account, so paying can lift it. */
+    billingPausedAt: timestamp("billing_paused_at", { withTimezone: true }),
+    retentionNoticeAt: timestamp("retention_notice_at", { withTimezone: true }),
     /** Live publish tools fail closed until the paying account is verified. */
     kycStatus: kycStatus("kyc_status").notNull().default("unverified"),
     kycVerifiedAt: timestamp("kyc_verified_at", { withTimezone: true }),

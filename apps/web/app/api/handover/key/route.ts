@@ -26,4 +26,4 @@ export const PUT = signedIn(async (request: Request) => {
     }
     throw error;
   }
-});
+}, { whilePaused: true });
