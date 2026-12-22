@@ -1,4 +1,4 @@
-import { Button, Panel, PanelHeader, Stat } from "@kiln/ui";
+import { Button, Panel, PanelHeader, Stat, formatDate } from "@kiln/ui";
 import { getAccountDataSummary } from "../../../../lib/account-data";
 import { AccountDataActions } from "./account-data-actions";
 
@@ -37,7 +37,7 @@ export default async function Page() {
       <Panel style={{ marginTop: "var(--k-space-5)", borderColor: "color-mix(in oklch, var(--k-critical) 45%, var(--k-border))" }}>
         <PanelHeader
           title="Delete account"
-          meta={`Account ${summary.accountName} · opened ${new Date(summary.createdAt).toLocaleDateString()}`}
+          meta={`Account ${summary.accountName} · opened ${formatDate(summary.createdAt)}`}
         />
         <div className="k-panel-body" style={{ display: "grid", gap: "var(--k-space-4)" }}>
           <p style={{ color: "var(--k-text-muted)", maxWidth: "78ch" }}>

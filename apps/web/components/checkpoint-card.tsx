@@ -1,7 +1,7 @@
 "use client";
 
 import type { Checkpoint } from "@kiln/contracts";
-import { Badge, Button, Field, Textarea } from "@kiln/ui";
+import { Badge, Button, Field, Textarea, formatDateTime } from "@kiln/ui";
 import { useMemo, useState } from "react";
 
 export function CheckpointCard({ checkpoint, compact = false, onDecided }: { checkpoint: Checkpoint; compact?: boolean; onDecided?: (status: "approved" | "rejected") => void }) {
@@ -33,7 +33,7 @@ export function CheckpointCard({ checkpoint, compact = false, onDecided }: { che
     <article className="k-checkpoint-card" data-state={state}>
       <header>
         <div><Badge tone="warning">{checkpoint.kind.replace(/_/g, " ")}</Badge><h3>{checkpoint.title}</h3></div>
-        <span className="k-muted">expires {new Date(checkpoint.expiresAt).toLocaleString()}</span>
+        <span className="k-muted">expires {formatDateTime(checkpoint.expiresAt)}</span>
       </header>
       <p className="k-checkpoint-question">{checkpoint.prompt.question}</p>
       {!compact ? <p className="k-checkpoint-context">{checkpoint.prompt.context}</p> : null}

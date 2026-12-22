@@ -26,6 +26,24 @@ export function formatRatio(ratio: number): string {
   return `${(ratio * 100).toFixed(ratio < 0.1 ? 2 : 1)}%`;
 }
 
+/**
+ * Absolute time with a pinned locale and zone. Bare `toLocaleString()` renders
+ * the server's locale during SSR and the visitor's on hydration, which React
+ * rejects as a mismatch.
+ */
+export function formatDateTime(iso: string, locale = "en-GB"): string {
+  const formatted = new Intl.DateTimeFormat(locale, {
+    dateStyle: "medium",
+    timeStyle: "short",
+    timeZone: "UTC",
+  }).format(new Date(iso));
+  return `${formatted} UTC`;
+}
+
+export function formatDate(iso: string, locale = "en-GB"): string {
+  return new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone: "UTC" }).format(new Date(iso));
+}
+
 /** Relative time that degrades honestly rather than claiming freshness. */
 export function formatAge(iso: string, now: Date = new Date()): string {
   const seconds = Math.max(0, Math.floor((now.getTime() - new Date(iso).getTime()) / 1000));

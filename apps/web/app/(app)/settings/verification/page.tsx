@@ -1,4 +1,4 @@
-import { Badge, Panel, PanelHeader } from "@kiln/ui";
+import { Badge, Panel, PanelHeader, formatDateTime } from "@kiln/ui";
 import { rowsOf } from "@kiln/db";
 import { sql } from "drizzle-orm";
 import { z } from "zod";
@@ -67,7 +67,7 @@ export default async function Page() {
             </Badge>
           </div>
           {view.kyc_verified_at ? (
-            <p className="k-panel-meta">Verified {new Date(view.kyc_verified_at).toLocaleString()}.</p>
+            <p className="k-panel-meta">Verified {formatDateTime(new Date(view.kyc_verified_at).toISOString())}.</p>
           ) : (
             <div className="k-banner k-banner-warning">
               Hosted identity-provider enrolment is intentionally deferred to the live-integration prompt. The
