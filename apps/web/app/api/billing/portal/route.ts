@@ -2,10 +2,11 @@ import { startCustomerPortal } from "@kiln/billing";
 import { config } from "@kiln/config";
 import { requireSession } from "../../../../lib/session";
 import { enforceMutationRateLimit } from "../../../../lib/rate-limit";
+import { signedIn } from "../../../../lib/auth/http";
 
 export const dynamic = "force-dynamic";
 
-export async function POST(request: Request): Promise<Response> {
+export const POST = signedIn(async (request: Request) => {
   const limited = await enforceMutationRateLimit(request, "billing.portal", { accountLimit: 20, ipLimit: 12 });
   if (limited) return limited;
   const session = await requireSession();
@@ -21,4 +22,4 @@ export async function POST(request: Request): Promise<Response> {
       { status: 422 },
     );
   }
-}
+});

@@ -97,7 +97,7 @@ function synthesizeString(schema: z.ZodTypeAny, ctx: Ctx): string {
     case "email":
       return `hello@${ctx.rng.pick(["kilnworks", "emberstudio", "quarrygoods"])}.co`;
     case "url":
-      return `https://${ctx.rng.pick(["example-supplier", "trade-directory"])}.co/${ctx.rng.int(100, 999)}`;
+      return `https://${ctx.rng.pick(["example-supplier", "trade-directory"])}.example/${ctx.rng.int(100, 999)}`;
     case "startsWith": {
       const prefix = checks.startsWith ?? "/";
       return `${prefix}${ctx.rng.pick(["shop", "about", "contact", "faq"])}`;

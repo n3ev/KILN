@@ -65,6 +65,16 @@ if [[ -n "${DATABASE_URL:-}" ]]; then
   done
 fi
 
+if [[ -n "${DATABASE_URL:-}" ]]; then
+  # The main server runs offline as the demo user, so the sign-up spec gets its
+  # own: same database, real sessions, and a stand-in for Supabase Auth.
+  node tests/e2e/fake-supabase-auth.mjs &
+  env SUPABASE_URL=http://127.0.0.1:3103 SUPABASE_ANON_KEY=e2e \
+    APP_URL=http://127.0.0.1:3102 NEXT_PUBLIC_APP_URL=http://127.0.0.1:3102 \
+    KILN_NEXT_DIST_DIR=.next-e2e-auth \
+    pnpm --filter @kiln/web exec next dev -p 3102 &
+fi
+
 # Playwright owns this process and kills its process group on teardown, which
 # is what stops the worker.
 exec pnpm --filter @kiln/web exec next dev -p 3101

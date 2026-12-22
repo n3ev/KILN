@@ -5,6 +5,7 @@ import { sql } from "drizzle-orm";
 import { z } from "zod";
 import { requireOperatorSession, withSessionAccount } from "../../../../lib/session";
 import { enforceMutationRateLimit } from "../../../../lib/rate-limit";
+import { signedIn } from "../../../../lib/auth/http";
 
 export const dynamic = "force-dynamic";
 
@@ -16,7 +17,7 @@ const IssueRequest = z.object({
 });
 const RevokeRequest = z.object({ tokenId: z.string().uuid() });
 
-export async function GET(): Promise<Response> {
+export const GET = signedIn(async () => {
   await requireOperatorSession();
   const tokens = await withSessionAccount(async (tx, session) =>
     rowsOf<{
@@ -34,9 +35,9 @@ export async function GET(): Promise<Response> {
     `)),
   );
   return Response.json({ tokens }, { headers: { "cache-control": "no-store" } });
-}
+});
 
-export async function POST(request: Request): Promise<Response> {
+export const POST = signedIn(async (request: Request) => {
   const limited = await enforceMutationRateLimit(request, "mcp_token.issue", { accountLimit: 20, ipLimit: 12 });
   if (limited) return limited;
   const session = await requireOperatorSession();
@@ -44,9 +45,9 @@ export async function POST(request: Request): Promise<Response> {
   if (!parsed.success) return Response.json({ error: "Invalid token request", issues: parsed.error.flatten() }, { status: 400 });
   const issued = await issueMcpToken({ accountId: session.accountId, ...parsed.data });
   return Response.json(issued, { status: 201, headers: { "cache-control": "no-store" } });
-}
+});
 
-export async function DELETE(request: Request): Promise<Response> {
+export const DELETE = signedIn(async (request: Request) => {
   const limited = await enforceMutationRateLimit(request, "mcp_token.revoke", { accountLimit: 40, ipLimit: 25 });
   if (limited) return limited;
   const session = await requireOperatorSession();
@@ -54,4 +55,4 @@ export async function DELETE(request: Request): Promise<Response> {
   if (!parsed.success) return Response.json({ error: "Invalid token id" }, { status: 400 });
   const revoked = await revokeMcpToken(session.accountId, parsed.data.tokenId);
   return Response.json({ revoked }, { status: revoked ? 200 : 404 });
-}
+});

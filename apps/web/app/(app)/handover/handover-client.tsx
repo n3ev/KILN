@@ -113,6 +113,17 @@ export function HandoverClient({ summary }: { summary: HandoverSummary }) {
               {venture.latestPacket ? (
                 <p className="k-panel-meta">Latest encrypted packet: {venture.latestPacket.status} · {formatDateTime(venture.latestPacket.createdAt)} · key {venture.latestPacket.keyFingerprint.slice(0, 12)}…</p>
               ) : null}
+              {venture.latestPacket ? (
+                <div style={{ display: "grid", gap: "var(--k-space-2)", justifyItems: "start" }}>
+                  <Button asChild size="sm"><a href={`/api/handover/packets/${venture.latestPacket.id}`} download>Download packet</a></Button>
+                  <span className="k-panel-meta">
+                    Open it on your own machine with <a href="/kiln-decrypt.mjs" download>kiln-decrypt.mjs</a>, which needs only Node 18:
+                  </span>
+                  <code style={{ fontSize: "var(--k-text-xs)", overflowWrap: "anywhere" }}>
+                    {`node kiln-decrypt.mjs kiln-handover-${venture.latestPacket.id}.json kiln-break-glass-private.pem > venture.json`}
+                  </code>
+                </div>
+              ) : null}
               <div style={{ display: "flex", gap: "var(--k-space-3)", alignItems: "center", flexWrap: "wrap" }}>
                 <Button variant="primary" disabled={unavailable || starting === venture.id} onClick={() => void start(venture.id)}>
                   {starting === venture.id ? "Assembling encrypted packet…" : venture.ownershipMode === "transferred" ? "Already transferred" : "Start handover"}

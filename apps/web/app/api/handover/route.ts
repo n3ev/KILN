@@ -1,17 +1,18 @@
 import { z } from "zod";
 import { getHandoverSummary, HandoverCommandError, startHandover } from "../../../lib/handover";
 import { enforceMutationRateLimit } from "../../../lib/rate-limit";
+import { signedIn } from "../../../lib/auth/http";
 
 export const dynamic = "force-dynamic";
 
 const StartRequest = z.object({ ventureId: z.string().uuid(), idempotencyKey: z.string().uuid() });
 
-export async function GET(): Promise<Response> {
+export const GET = signedIn(async () => {
   const summary = await getHandoverSummary();
   return Response.json(summary, { headers: { "cache-control": "no-store" } });
-}
+});
 
-export async function POST(request: Request): Promise<Response> {
+export const POST = signedIn(async (request: Request) => {
   const limited = await enforceMutationRateLimit(request, "handover.start", { accountLimit: 10, ipLimit: 6 });
   if (limited) return limited;
   const parsed = StartRequest.safeParse(await request.json().catch(() => null));
@@ -30,4 +31,4 @@ export async function POST(request: Request): Promise<Response> {
     }
     throw error;
   }
-}
+});

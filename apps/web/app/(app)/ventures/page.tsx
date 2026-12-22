@@ -11,7 +11,7 @@ export default async function VenturesPage() {
       <Panel style={{ marginTop: "var(--k-space-5)" }}>
         <PanelHeader title="All ventures" meta={`${ventures.length} total`} />
         {ventures.length === 0 ? (
-          <Empty title="Nothing here yet" body="Run `pnpm seed` for demo ventures, or start one from intake." />
+          <Empty title="Nothing here yet" body="Describe a business idea to start your first build." />
         ) : (
           ventures.map((v) => (
             <div key={v.id} className="k-row">

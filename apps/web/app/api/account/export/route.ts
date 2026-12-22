@@ -2,10 +2,11 @@ import { createHash } from "node:crypto";
 import { createAccountExport, stringifyAccountExport } from "../../../../lib/account-data";
 import { enforceMutationRateLimit } from "../../../../lib/rate-limit";
 import { requireOwnerSession, SessionAccessError } from "../../../../lib/session";
+import { signedIn } from "../../../../lib/auth/http";
 
 export const dynamic = "force-dynamic";
 
-export async function GET(request: Request): Promise<Response> {
+export const GET = signedIn(async (request: Request) => {
   try {
     const session = await requireOwnerSession();
     const limited = await enforceMutationRateLimit(request, "account.export", {
@@ -37,4 +38,4 @@ export async function GET(request: Request): Promise<Response> {
     }
     throw error;
   }
-}
+});

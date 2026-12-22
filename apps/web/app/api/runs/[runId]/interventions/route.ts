@@ -2,10 +2,11 @@ import { HumanDirectiveRequest } from "@kiln/contracts";
 import { AccountAccessDenied } from "@kiln/db";
 import { RunDirectiveCommandError, submitRunDirective } from "../../../../../lib/interventions";
 import { enforceMutationRateLimit } from "../../../../../lib/rate-limit";
+import { signedIn } from "../../../../../lib/auth/http";
 
 export const dynamic = "force-dynamic";
 
-export async function POST(request: Request, { params }: { params: Promise<{ runId: string }> }) {
+export const POST = signedIn(async (request: Request, { params }: { params: Promise<{ runId: string }> }) => {
   const limited = await enforceMutationRateLimit(request, "run.intervene", { accountLimit: 30, ipLimit: 20 });
   if (limited) return limited;
   const { runId } = await params;
@@ -28,4 +29,4 @@ export async function POST(request: Request, { params }: { params: Promise<{ run
     }
     throw error;
   }
-}
+});

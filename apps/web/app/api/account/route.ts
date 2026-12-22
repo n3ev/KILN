@@ -1,10 +1,11 @@
 import { AccountDataCommandError, deleteCurrentAccount } from "../../../lib/account-data";
 import { enforceMutationRateLimit } from "../../../lib/rate-limit";
 import { requireOwnerSession, SessionAccessError } from "../../../lib/session";
+import { signedIn } from "../../../lib/auth/http";
 
 export const dynamic = "force-dynamic";
 
-export async function DELETE(request: Request): Promise<Response> {
+export const DELETE = signedIn(async (request: Request) => {
   try {
     await requireOwnerSession();
     const limited = await enforceMutationRateLimit(request, "account.delete", {
@@ -43,4 +44,4 @@ export async function DELETE(request: Request): Promise<Response> {
     }
     throw error;
   }
-}
+});

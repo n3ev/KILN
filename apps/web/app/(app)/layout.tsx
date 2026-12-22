@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { listVentures } from "../../lib/queries";
-import { requireSession } from "../../lib/session";
+import { isOperator, requireSession } from "../../lib/session";
 
 // Every customer surface is database-backed. Static prerendering would open
 // the embedded Postgres during `next build`, bake demo data into HTML, and fail
@@ -9,7 +9,8 @@ import { requireSession } from "../../lib/session";
 export const dynamic = "force-dynamic";
 
 export default async function AppLayout({ children }: { children: ReactNode }) {
-  const [session, ventures] = await Promise.all([requireSession(), listVentures()]);
+  const session = await requireSession();
+  const ventures = await listVentures();
 
   return (
     <div className="k-shell">
@@ -40,11 +41,14 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
           <Link className="k-nav-link" href="/settings/verification">Verification</Link>
           {session.role === "owner" ? <Link className="k-nav-link" href="/settings/data">Data &amp; privacy</Link> : null}
           <Link className="k-nav-link" href="/handover">Handover</Link>
-          <Link className="k-nav-link" href="/console">Console</Link>
+          {isOperator(session) ? <Link className="k-nav-link" href="/console">Console</Link> : null}
         </nav>
         <div className="k-session">
           <span>{session.name}</span>
-          <span className="k-session-meta">{session.email} · offline</span>
+          <span className="k-session-meta">{session.email}{session.mode === "offline" ? " · offline" : ""}</span>
+          {session.mode === "supabase" ? (
+            <form action="/api/auth/signout" method="post"><button className="k-link" type="submit">Sign out</button></form>
+          ) : null}
         </div>
       </aside>
 

@@ -82,6 +82,48 @@ export const mcpTokens = pgTable(
   ],
 );
 
+/**
+ * Signed-in browsers. The cookie holds a random token and this holds its hash,
+ * so a leaked table cannot be replayed. Service-only: a session is looked up
+ * before any tenant is known.
+ */
+export const webSessions = pgTable(
+  "web_sessions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    tokenHash: text("token_hash").notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex("web_sessions_token_hash_idx").on(t.tokenHash),
+    index("web_sessions_user_idx").on(t.userId),
+  ],
+);
+
+/**
+ * Counts sign-in attempts so codes cannot be guessed or used to flood an
+ * inbox. There is no account yet at this point, so audit_log cannot do it.
+ */
+export const authAttempts = pgTable(
+  "auth_attempts",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    kind: text("kind").notNull(),
+    /** sha256 of the address: people who never sign up leave no email behind. */
+    emailHash: text("email_hash").notNull(),
+    ip: text("ip").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("auth_attempts_email_idx").on(t.kind, t.emailHash, t.createdAt),
+    index("auth_attempts_ip_idx").on(t.kind, t.ip, t.createdAt),
+  ],
+);
+
 export const accountsRelations = relations(accounts, ({ many }) => ({
   users: many(users),
   mcpTokens: many(mcpTokens),

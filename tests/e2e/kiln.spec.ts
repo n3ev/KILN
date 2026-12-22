@@ -1,3 +1,6 @@
+import { execFileSync } from "node:child_process";
+import { generateKeyPairSync } from "node:crypto";
+import { readFileSync, writeFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import { completedVentures, intakeFixture } from "./fixtures";
 
@@ -75,9 +78,34 @@ test("marketing is concrete and routes into the product", async ({ page }) => {
   await expect(page.getByText("What it will not do")).toBeVisible();
 });
 
-test("a new production customer signs up and establishes a tenant session", async ({ page }) => {
-  test.fixme(true, "The auth route currently documents offline bypass; it has no signup form or wired Supabase Auth bridge.");
-  await page.goto("/login");
+test("a new customer signs up, gets an empty account of their own, and signs out", async ({ page, request }) => {
+  test.skip(!workerRuns, needsWorker);
+  test.setTimeout(120_000);
+  const app = "http://127.0.0.1:3102";
+  // Playwright only waits for the main server.
+  await expect.poll(async () => (await request.get(`${app}/login`).catch(() => undefined))?.status(), { timeout: 90_000 }).toBe(200);
+
+  await page.goto(`${app}/ventures`);
+  await expect(page).toHaveURL(`${app}/login`);
+
+  await page.getByLabel("Email").fill("new.customer@example.test");
+  await page.getByRole("button", { name: "Email me a code" }).click();
+  await page.getByLabel("Code").fill("000000");
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page.locator("[role=alert].k-decision-stop")).toHaveText("That code is wrong or has expired.");
+
+  await page.getByLabel("Code").fill("424242");
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page).toHaveURL(`${app}/ventures`);
+  await expect(page.getByText("new.customer@example.test").first()).toBeVisible();
+  // Same database as the demo account, so any of its ventures here is a leak.
+  for (const venture of completedVentures) await expect(page.getByText(venture.name)).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Console" })).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await expect(page).toHaveURL(`${app}/login`);
+  await page.goto(`${app}/ventures`);
+  await expect(page).toHaveURL(`${app}/login`);
 });
 
 test("offline identity disclosure leads through intake into a durable queued run", async ({ page }) => {
@@ -256,9 +284,43 @@ for (const venture of completedVentures) {
   });
 }
 
-test("continuous export and an actionable handover start complete the customer journey", async ({ page }) => {
-  test.fixme(true, "The current UI has neither a customer export action nor an actionable handover start; /handover is informational only.");
+test("a customer exports their account, starts a handover, and opens the packet without KILN", async ({ page }, testInfo) => {
+  const venture = completedVentures[0];
+
+  await page.goto("/settings/data");
+  const [accountExport] = await Promise.all([
+    page.waitForEvent("download"),
+    page.getByRole("link", { name: /download|export/i }).click(),
+  ]);
+  const exported = JSON.parse(readFileSync(await accountExport.path(), "utf8")) as { data: { ventures: { name: string }[] } };
+  expect(exported.data.ventures.map((row) => row.name)).toContain(venture.name);
+
+  const keys = generateKeyPairSync("x25519");
   await page.goto("/handover");
+  await page.getByLabel(/public key/i).fill(keys.publicKey.export({ format: "pem", type: "spki" }).toString());
+  await page.getByRole("button", { name: /(register|rotate) public key/i }).click();
+  await expect(page.getByText("Public key registered.")).toBeVisible();
+
+  const panel = page.locator(".k-panel", { hasText: venture.name });
+  await panel.getByRole("button", { name: "Start handover" }).click();
+  await expect(panel.getByText(/packet assembled and encrypted/i)).toBeVisible();
+
+  const save = async (link: string, name: string): Promise<string> => {
+    const [download] = await Promise.all([page.waitForEvent("download"), panel.getByRole("link", { name: link }).click()]);
+    const path = testInfo.outputPath(name);
+    await download.saveAs(path);
+    return path;
+  };
+  const packet = await save("Download packet", "packet.json");
+  const script = await save("kiln-decrypt.mjs", "kiln-decrypt.mjs");
+  const keyFile = testInfo.outputPath("private.pem");
+  writeFileSync(keyFile, keys.privateKey.export({ format: "pem", type: "pkcs8" }).toString());
+
+  const opened = JSON.parse(execFileSync(process.execPath, [script, packet, keyFile], { encoding: "utf8" })) as {
+    exportData: { venture: { name: string }; artifacts: unknown[] };
+  };
+  expect(opened.exportData.venture.name).toBe(venture.name);
+  expect(opened.exportData.artifacts.length).toBeGreaterThan(0);
 });
 
 test("card decline enters grace, pauses after seven days, and recovers after payment", async ({ page }) => {

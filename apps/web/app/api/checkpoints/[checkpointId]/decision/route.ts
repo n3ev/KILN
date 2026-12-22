@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { decideCheckpoint } from "../../../../../lib/queries";
 import { enforceMutationRateLimit } from "../../../../../lib/rate-limit";
+import { signedIn } from "../../../../../lib/auth/http";
 
 export const dynamic = "force-dynamic";
 
@@ -10,7 +11,7 @@ const Decision = z.object({
   note: z.string().trim().min(1).max(1000).optional(),
 });
 
-export async function POST(request: Request, { params }: { params: Promise<{ checkpointId: string }> }) {
+export const POST = signedIn(async (request: Request, { params }: { params: Promise<{ checkpointId: string }> }) => {
   const limited = await enforceMutationRateLimit(request, "checkpoint.decide", { accountLimit: 40, ipLimit: 25 });
   if (limited) return limited;
   const { checkpointId } = await params;
@@ -23,4 +24,4 @@ export async function POST(request: Request, { params }: { params: Promise<{ che
   } catch (error) {
     return Response.json({ error: error instanceof Error ? error.message : "Decision failed." }, { status: 409 });
   }
-}
+});

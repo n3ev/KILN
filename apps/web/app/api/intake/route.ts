@@ -1,9 +1,10 @@
 import { IntakeCommandError, IntakeDraft, createIntakeRun } from "../../../lib/intake";
 import { enforceMutationRateLimit } from "../../../lib/rate-limit";
+import { signedIn } from "../../../lib/auth/http";
 
 export const dynamic = "force-dynamic";
 
-export async function POST(request: Request) {
+export const POST = signedIn(async (request: Request) => {
   const limited = await enforceMutationRateLimit(request, "intake.create", { accountLimit: 12, ipLimit: 8 });
   if (limited) return limited;
   const parsed = IntakeDraft.safeParse(await request.json().catch(() => null));
@@ -17,4 +18,4 @@ export async function POST(request: Request) {
     }
     throw error;
   }
-}
+});

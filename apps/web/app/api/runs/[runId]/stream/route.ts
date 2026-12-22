@@ -1,4 +1,5 @@
 import { getRun, listRunEvents } from "../../../../../lib/queries";
+import { signedIn } from "../../../../../lib/auth/http";
 
 export const dynamic = "force-dynamic";
 
@@ -7,7 +8,7 @@ const sequence = (value: string | null): number => {
   return Number.isSafeInteger(parsed) && parsed >= -1 ? parsed : -1;
 };
 
-export async function GET(request: Request, { params }: { params: Promise<{ runId: string }> }) {
+export const GET = signedIn(async (request: Request, { params }: { params: Promise<{ runId: string }> }) => {
   const { runId } = await params;
   const run = await getRun(runId);
   if (!run) return Response.json({ error: "Run not found." }, { status: 404 });
@@ -71,4 +72,4 @@ export async function GET(request: Request, { params }: { params: Promise<{ runI
       "x-accel-buffering": "no",
     },
   });
-}
+});

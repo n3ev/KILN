@@ -67,7 +67,7 @@ export const webSearch = defineTool({
       const stem = rng.pick(stems);
       return {
         title: `${input.query.slice(0, 40)} — ${stem.replace("-", " ")}`,
-        url: `https://example-${stem}.co/${rng.int(100, 999)}`,
+        url: `https://example-${stem}.example/${rng.int(100, 999)}`,
         snippet:
           `Discussion of ${input.query.slice(0, 30)} covering price points between ` +
           `${rng.int(8, 40)} and ${rng.int(45, 180)}, delivery windows, and common complaints.`,
