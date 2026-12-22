@@ -35,7 +35,9 @@ export default defineConfig({
     // "hide" injects inline styles that can land before React hydrates, and
     // Next then paints a mismatch badge into the screenshot. Nothing in the
     // captured views is focused, so there is no caret to hide.
-    toHaveScreenshot: { animations: "disabled", caret: "initial" },
+    // A few edge pixels move between Chromium builds. 50 is far below one
+    // changed word, so real regressions still fail.
+    toHaveScreenshot: { animations: "disabled", caret: "initial", maxDiffPixels: 50 },
   },
   use: {
     baseURL: "http://127.0.0.1:3101",
