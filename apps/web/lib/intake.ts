@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { can } from "@kiln/billing";
+import { can, creditSummary } from "@kiln/billing";
 import { Archetype, Autonomy, VentureBrief, type VentureBrief as VentureBriefValue } from "@kiln/contracts";
 import { rowsOf } from "@kiln/db";
 import { PostgresJobQueue } from "@kiln/jobs";
@@ -46,7 +46,7 @@ export const IntakeDraft = z.object({
 export type IntakeDraft = z.infer<typeof IntakeDraft>;
 
 export class IntakeCommandError extends Error {
-  constructor(readonly code: "account_unavailable" | "plan_required" | "entitlement_denied" | "queue_unavailable", message: string, readonly status: number) {
+  constructor(readonly code: "account_unavailable" | "plan_required" | "entitlement_denied" | "credits_short" | "queue_unavailable", message: string, readonly status: number) {
     super(message);
     this.name = "IntakeCommandError";
   }
@@ -239,6 +239,14 @@ export async function createIntakeRun(input: IntakeDraft): Promise<IntakeRunRece
     }
     if (!can(entitled, "credits.weekly", requiredCredits)) {
       throw new IntakeCommandError("entitlement_denied", "The build estimate exceeds this plan's weekly credit allowance.", 403);
+    }
+    const { balance } = await creditSummary(tx, session.accountId);
+    if (balance < requiredCredits) {
+      throw new IntakeCommandError(
+        "credits_short",
+        `This build needs about ${requiredCredits.toLocaleString("en-GB")} credits and you have ${Math.max(0, balance).toLocaleString("en-GB")}. Top up on the Billing page.`,
+        402,
+      );
     }
 
     const now = new Date().toISOString();

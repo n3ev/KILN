@@ -2,6 +2,7 @@ import { asServiceRole, getDb, rowsOf, type Database } from "@kiln/db";
 import type { DurableJob, JobHandler } from "@kiln/jobs";
 import { sql } from "drizzle-orm";
 import { StripeEvent, type StripeEvent as StripeEventValue } from "./types.js";
+import { addCredits, grantWeeklyCredits } from "./credits.js";
 import { beginGrace, pauseForBilling, restoreAfterPayment } from "./dunning.js";
 import { StripeJobPayload } from "./service.js";
 
@@ -47,7 +48,10 @@ async function applyStanding(
   status: string,
   event: StripeEventValue,
 ): Promise<void> {
-  if (status === "active" || status === "trialing") await restoreAfterPayment(tx, accountId);
+  if (status === "active" || status === "trialing") {
+    await restoreAfterPayment(tx, accountId);
+    await grantWeeklyCredits(tx, accountId);
+  }
   else if (status === "past_due" || status === "unpaid") await beginGrace(tx, accountId, eventTime(event));
 }
 
@@ -118,7 +122,7 @@ async function updateInvoiceState(tx: Database, event: StripeEventValue): Promis
   // An invoice without a subscription is a one-off, and says nothing about the plan.
   if (!customerId || !subscriptionId) return undefined;
   const account = rowsOf<{ id: string }>(await tx.execute(sql`
-    SELECT id FROM accounts WHERE stripe_customer_id = ${customerId} FOR UPDATE
+    SELECT id FROM accounts WHERE stripe_customer_id = ${customerId} FOR NO KEY UPDATE
   `))[0];
   if (!account) return undefined;
   const written = rowsOf<{ id: string }>(await tx.execute(sql`
@@ -131,9 +135,23 @@ async function updateInvoiceState(tx: Database, event: StripeEventValue): Promis
   return account.id;
 }
 
+/** Bank debits complete the session unpaid and confirm days later, so only `paid` grants. */
+async function applyTopUp(tx: Database, event: StripeEventValue): Promise<string | undefined> {
+  const object = event.data.object;
+  const meta = metadata(object);
+  const accountId = field(meta, "kiln_account_id");
+  const session = field(object, "id");
+  if (!accountId || !session || field(object, "payment_status") !== "paid") return accountId;
+  await addCredits(tx, accountId, Number(field(meta, "kiln_credit_micros")), "Credit top-up", { source: "topup", session });
+  return accountId;
+}
+
 async function applyEvent(tx: Database, event: StripeEventValue): Promise<string | undefined> {
   switch (event.type) {
+    case "checkout.session.async_payment_succeeded":
+      return field(event.data.object, "mode") === "payment" ? applyTopUp(tx, event) : undefined;
     case "checkout.session.completed":
+      return field(event.data.object, "mode") === "payment" ? applyTopUp(tx, event) : upsertSubscription(tx, event);
     case "customer.subscription.created":
     case "customer.subscription.updated":
     case "customer.subscription.deleted":

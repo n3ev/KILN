@@ -27,6 +27,7 @@ export const POST = signedIn(async (request: Request) => {
       interval: parsed.data.interval,
       successUrl: `${base}/billing?checkout=success`,
       cancelUrl: `${base}/billing?checkout=cancelled`,
+      changedUrl: { now: `${base}/billing?plan=changed`, period_end: `${base}/billing?plan=scheduled` },
     });
     return Response.json(checkout, { status: 201, headers: { "cache-control": "no-store" } });
   } catch (error) {

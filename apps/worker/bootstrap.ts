@@ -6,7 +6,7 @@ import {
   type EscrowScheduler,
   type RotationRequest,
 } from "@kiln/connectors";
-import { processStripeEvent, sweepDunning } from "@kiln/billing";
+import { processStripeEvent, reconcileSubscriptions, sweepCredits, sweepDunning } from "@kiln/billing";
 import { config } from "@kiln/config";
 import { asServiceRole, getDb } from "@kiln/db";
 import { PostgresJobQueue, type JobHandler, type JobQueue } from "@kiln/jobs";
@@ -70,7 +70,13 @@ export function createDefaultWorkerRuntime(signal?: AbortSignal): DefaultWorkerR
     ),
     billing: {
       process: (eventId: string) => processStripeEvent(eventId),
-      maintain: async () => asServiceRole(await getDb(), (tx) => sweepDunning(tx)),
+      maintain: async () => asServiceRole(await getDb(), async (tx) => {
+        const swept = await sweepDunning(tx);
+        // After dunning, so an account paused this hour is not granted credits.
+        await sweepCredits(tx);
+        return swept;
+      }),
+      reconcile: () => reconcileSubscriptions(),
     },
   };
   return {

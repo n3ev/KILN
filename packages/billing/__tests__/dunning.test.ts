@@ -8,6 +8,7 @@ import { applySchema } from "@kiln/db/migrate";
 import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { accountStanding, sweepDunning, type StandingRow } from "../dunning.js";
+import { PLAN_CATALOGUE } from "../plans.js";
 import { processStripeEvent } from "../processor.js";
 
 const temp = mkdtempSync(join(tmpdir(), "kiln-dunning-"));
@@ -69,7 +70,8 @@ beforeEach(async () => {
   [accountId, live, archived, running, ownPause, queued] = Array.from({ length: 6 }, () => randomUUID()) as [string, string, string, string, string, string];
   customer = `cus_${accountId}`;
   sub = `sub_${accountId}`;
-  await service(sql`INSERT INTO plans (id, name, price_weekly_cents) VALUES (${planId}, 'Dunning', 1000) ON CONFLICT DO NOTHING`);
+  await service(sql`INSERT INTO plans (id, name, price_weekly_cents, entitlements)
+    VALUES (${planId}, 'Dunning', 1000, ${JSON.stringify(PLAN_CATALOGUE[0]!.entitlements)}::jsonb) ON CONFLICT DO NOTHING`);
   await service(sql`UPDATE accounts SET status = 'closed'`);
   await service(sql`INSERT INTO accounts (id, name, status) VALUES (${accountId}, 'Dunning', 'trialing')`);
   for (const [ventureId, status] of [[live, "live"], [archived, "archived"]] as const) {

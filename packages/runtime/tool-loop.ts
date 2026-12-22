@@ -5,7 +5,7 @@ import type { PhaseDef } from "@kiln/playbooks";
 import { buildRegistry } from "@kiln/tools";
 import { beginModelInvocation, finishModelInvocation } from "./model-tracking.js";
 import type { OrchestratorDeps, RunContextState } from "./runtime-types.js";
-import { emitTracked, stableRuntimeId } from "./tracking.js";
+import { RunHalted, emitTracked, stableRuntimeId } from "./tracking.js";
 
 function errorRecord(error: unknown): Record<string, unknown> {
   return error instanceof Error
@@ -189,6 +189,7 @@ export async function runToolLoop(
         );
         messages.push({ role: "tool", name: call.name, toolCallId, content: toModelContent(output) });
       } catch (error) {
+        if (error instanceof RunHalted) throw error;
         run = await emitTracked(deps, run, { type: "tool.failed", toolCallId, error: errorRecord(error) }, "tool");
         messages.push({
           role: "tool",

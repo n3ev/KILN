@@ -25,7 +25,7 @@ import {
   type QualityEvidence,
   type RunContextState,
 } from "../orchestrator.js";
-import { RunPausedError } from "../tracking.js";
+import { RunHalted, RunPausedError } from "../tracking.js";
 
 const RUN_ID = "00000000-0000-4000-8000-000000000001";
 const VENTURE_ID = "00000000-0000-4000-8000-000000000002";
@@ -162,6 +162,15 @@ describe("playbook orchestration", () => {
     await expect(runPlaybook(deps, test.initial, physicalShopify)).rejects.toBeInstanceOf(RunPausedError);
     expect(test.events.filter((event) => event.type === "phase.started")).toHaveLength(1);
     expect(test.events.at(-1)?.type).toBe("phase.succeeded");
+  });
+
+  it("stops for an approval a tool is waiting on, without failing or telling the model", async () => {
+    const test = harness(passingEvidence());
+    class Waiting extends RunHalted {}
+    const deps: OrchestratorDeps = { ...test.deps, callTool: async () => { throw new Waiting("waiting on approval"); } };
+    await expect(runPlaybook(deps, test.initial, physicalShopify)).rejects.toBeInstanceOf(Waiting);
+    expect(test.events.at(-1)?.type).toBe("tool.called");
+    expect(test.events.some((event) => /failed/.test(event.type))).toBe(false);
   });
 
   it("resumes after a completed phase without rerunning its model tasks", async () => {

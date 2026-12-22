@@ -10,7 +10,7 @@ import {
   type RunState,
 } from "@kiln/contracts";
 import { asServiceRole, getDb, rowsOf, type Database } from "@kiln/db";
-import { fold, type OrchestratorDeps } from "@kiln/runtime";
+import { fold, RunHalted, type OrchestratorDeps } from "@kiln/runtime";
 import { sql } from "drizzle-orm";
 import { z } from "zod";
 import type { RunRow } from "./run-data.js";
@@ -45,13 +45,12 @@ interface PendingCheckpointRow {
   expiresAt: Date | string;
 }
 
-export class CheckpointPendingError extends Error {
+export class CheckpointPendingError extends RunHalted {
   constructor(
     readonly runId: string,
     readonly checkpointId: string,
   ) {
     super(`Run ${runId} is waiting on checkpoint ${checkpointId}`);
-    this.name = "CheckpointPendingError";
   }
 }
 

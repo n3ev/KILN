@@ -24,6 +24,33 @@ export interface CheckoutInput {
   readonly cancelUrl: string;
 }
 
+export interface TopUpInput {
+  readonly accountId: string;
+  readonly credits: number;
+  readonly priceCents: number;
+  readonly customerEmail: string;
+  readonly customerId?: string;
+  readonly successUrl: string;
+  readonly cancelUrl: string;
+}
+
+export interface PlanChangeInput {
+  readonly subscriptionId: string;
+  readonly planId: string;
+  readonly planName: string;
+  readonly priceWeeklyCents: number;
+  readonly interval: BillingInterval;
+  /** Upgrades apply and charge at once; downgrades wait for the paid period to end. */
+  readonly effective: "now" | "period_end";
+}
+
+export interface RemoteSubscription {
+  readonly id: string;
+  readonly status: string;
+  readonly planId?: string;
+  readonly createdAt: Date;
+}
+
 export interface CheckoutResult {
   readonly id: string;
   readonly url: string;
@@ -38,6 +65,10 @@ export interface PortalInput {
 export interface BillingAdapter {
   readonly kind: "mock" | "stripe";
   createCheckout(input: CheckoutInput): Promise<CheckoutResult>;
+  createTopUp(input: TopUpInput): Promise<CheckoutResult>;
+  changePlan(input: PlanChangeInput): Promise<void>;
+  /** Absent where there is no provider whose records could disagree. */
+  listSubscriptions?(): Promise<readonly RemoteSubscription[]>;
   createPortal(input: PortalInput): Promise<{ url: string; simulated: boolean }>;
   verifyWebhook(rawBody: string, signature: string): StripeEvent;
 }

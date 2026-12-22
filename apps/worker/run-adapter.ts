@@ -1,3 +1,4 @@
+import { PauseReason } from "@kiln/billing";
 import { RunEvent, type Scope as ScopeValue } from "@kiln/contracts";
 import { asServiceRole, getDb, type Database } from "@kiln/db";
 import { ModelGateway } from "@kiln/model-gateway";
@@ -20,7 +21,8 @@ import type {
 import { loadRunData } from "./run-data.js";
 import { resolveRunGrants } from "./run-grants.js";
 import { CheckpointPendingError, PostgresRunStore } from "./run-store.js";
-import { PostgresModelAccounting } from "./model-accounting.js";
+import { modelAccounting } from "./model-accounting.js";
+import { CreditsExhausted, RunLedger } from "./run-ledger.js";
 import { PostgresToolPolicy } from "./tool-policy.js";
 
 export { CheckpointPendingError } from "./run-store.js";
@@ -123,18 +125,24 @@ export class PostgresRunExecutor implements RunExecutionService {
       return { runId: payload.runId, status: "waiting-on-checkpoint", artifacts: Object.keys(loaded.artifacts).length };
     }
 
-    const accounting = new PostgresModelAccounting({
+    const ledger = new RunLedger({
       runId: payload.runId,
+      accountId: loaded.row.accountId,
       budgetMicros: loaded.row.budgetMicros,
       database: this.#database,
     });
+    await ledger.clearAbandoned();
+    const accounting = modelAccounting(ledger);
     const modelGateway = this.#gateway ?? new ModelGateway({ budget: accounting, costSink: accounting });
-    const deps = this.#deps(payload.runId, loaded.row, scopes, store, modelGateway);
+    const deps = this.#deps(payload.runId, loaded.row, scopes, store, modelGateway, ledger);
     try {
       const completed = await runPlaybook(deps, initial, playbook);
       return { runId: payload.runId, status: "succeeded", artifacts: Object.keys(completed.artifacts).length };
     } catch (error) {
-      if (error instanceof RunPausedError) {
+      if (error instanceof CreditsExhausted) {
+        await store.append(RunEvent.parse({ type: "run.paused", reason: PauseReason.credits }), "system");
+      }
+      if (error instanceof RunPausedError || error instanceof CreditsExhausted) {
         return { runId: payload.runId, status: "paused", artifacts: Object.keys(loaded.artifacts).length };
       }
       if (error instanceof CheckpointPendingError) {
@@ -159,10 +167,11 @@ export class PostgresRunExecutor implements RunExecutionService {
     scopes: ScopeValue[],
     store: PostgresRunStore,
     modelGateway: ModelGateway,
+    ledger: RunLedger,
   ): OrchestratorDeps {
     const toolPolicy = new PostgresToolPolicy({
       runId,
-      budgetMicros: row.budgetMicros,
+      ledger,
       autonomy: row.autonomy,
       store,
       database: this.#database,

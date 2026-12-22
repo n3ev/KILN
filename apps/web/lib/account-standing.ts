@@ -1,4 +1,4 @@
-import { accountStanding, type AccountStanding, type StandingRow } from "@kiln/billing";
+import { accountStanding, creditSummary, type CreditSummary, type AccountStanding, type StandingRow } from "@kiln/billing";
 import { rowsOf } from "@kiln/db";
 import { sql } from "drizzle-orm";
 import { withSessionAccount } from "./session";
@@ -11,4 +11,8 @@ export async function currentStanding(): Promise<AccountStanding> {
     `))[0];
     return row ? accountStanding(row) : { state: "good" };
   });
+}
+
+export async function currentCredits(): Promise<CreditSummary> {
+  return withSessionAccount((tx, session) => creditSummary(tx, session.accountId));
 }

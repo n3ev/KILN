@@ -335,6 +335,13 @@ test("a customer exports their account, starts a handover, and opens the packet 
   expect(opened.exportData.artifacts.length).toBeGreaterThan(0);
 });
 
+test("the operator console shows what each account pays and costs", async ({ page }) => {
+  await page.goto("/console");
+  const margins = page.locator(".k-panel", { hasText: "Margin by account" });
+  await expect(margins.getByRole("row", { name: /Studio \$1,200\.00/ })).toBeVisible();
+  await expect(page.getByText("Sign-ups by month")).toBeVisible();
+});
+
 test("card decline enters grace, pauses after seven days, and recovers after payment", async ({ page, request }) => {
   test.skip(!workerRuns, needsWorker);
   test.setTimeout(150_000);

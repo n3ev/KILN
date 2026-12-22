@@ -1,9 +1,10 @@
+import { creditSummary, topUpOffer, type CreditSummary } from "@kiln/billing";
 import { migrateEntitlements } from "@kiln/contracts";
 import { rowsOf } from "@kiln/db";
 import { Badge, Panel, PanelHeader, Stat } from "@kiln/ui";
 import { sql } from "drizzle-orm";
 import { withSessionAccount } from "../../../lib/session";
-import { BillingActions, PortalButton } from "./billing-actions";
+import { BillingActions, PortalButton, TopUpButton } from "./billing-actions";
 
 export const dynamic = "force-dynamic";
 
@@ -16,7 +17,7 @@ interface PlanRow {
   subscription_status: string | null;
 }
 
-async function billingView(): Promise<{ plans: PlanRow[]; credits: number }> {
+async function billingView(): Promise<{ plans: PlanRow[]; credits: CreditSummary }> {
   return withSessionAccount(async (tx, session) => {
     const plans = rowsOf<PlanRow>(await tx.execute(sql`
       SELECT plan.id, plan.name, plan.price_weekly_cents, plan.entitlements,
@@ -28,17 +29,21 @@ async function billingView(): Promise<{ plans: PlanRow[]; credits: number }> {
       WHERE plan.active = true
       ORDER BY plan.price_weekly_cents ASC
     `));
-    const credit = rowsOf<{ balance: number | string }>(await tx.execute(sql`
-      SELECT COALESCE(sum(delta_micros), 0) AS balance FROM credit_ledger
-      WHERE account_id = ${session.accountId}
-    `))[0];
-    return { plans, credits: Number(credit?.balance ?? 0) / 1_000 };
+    return { plans, credits: await creditSummary(tx, session.accountId) };
   });
 }
 
-export default async function Page() {
+const NOTICES: Readonly<Record<string, string>> = {
+  changed: "Your plan is changing now. You were charged the difference for the rest of this period.",
+  scheduled: "Your plan will change when the period you have paid for ends. You keep your current plan until then.",
+};
+
+export default async function Page({ searchParams }: { searchParams: Promise<{ plan?: string | string[] }> }) {
+  const { plan: change } = await searchParams;
+  const notice = typeof change === "string" ? NOTICES[change] : undefined;
   const view = await billingView();
   const current = view.plans.find((plan) => plan.current);
+  const offer = current && topUpOffer({ entitlements: current.entitlements, priceWeeklyCents: Number(current.price_weekly_cents) });
   return (
     <>
       <div className="k-theatre-heading">
@@ -49,12 +54,18 @@ export default async function Page() {
         <PortalButton />
       </div>
 
+      {notice ? <div className="k-banner" role="status" style={{ marginTop: "var(--k-space-5)" }}>{notice}</div> : null}
+
       <Panel style={{ marginTop: "var(--k-space-5)" }}>
-        <PanelHeader title="Account position" meta="One build credit equals 1,000 micros of internal cost." />
+        <PanelHeader
+          title="Account position"
+          meta="Credits pay for the AI and tools your builds use. Unused credits carry over."
+          action={offer ? <TopUpButton credits={offer.credits} priceCents={offer.priceCents} /> : undefined}
+        />
         <div className="k-grid k-grid-3">
           <Stat label="Current plan" value={current?.name ?? "None"} />
           <Stat label="Subscription" value={current?.subscription_status ?? "Not started"} />
-          <Stat label="Credit balance" value={`${Math.round(view.credits).toLocaleString()} cr`} />
+          <Stat label="Credit balance" value={`${view.credits.balance.toLocaleString()} cr`} />
         </div>
       </Panel>
 

@@ -186,7 +186,7 @@ async function seedIdentity(tx: Database, planId: string): Promise<void> {
   }
   await tx.execute(sql`
     INSERT INTO credit_ledger (account_id, delta_micros, kind, reason, metadata)
-    SELECT ${DEMO_ACCOUNT_ID}, 750000000, 'grant', 'seeded weekly Studio credit grant', '{}'::jsonb
+    SELECT ${DEMO_ACCOUNT_ID}, 750000000, 'grant', 'seeded weekly Studio credit grant', '{"source": "plan"}'::jsonb
     WHERE NOT EXISTS (SELECT 1 FROM credit_ledger WHERE account_id = ${DEMO_ACCOUNT_ID} AND kind = 'grant')
   `);
   await tx.execute(sql`
