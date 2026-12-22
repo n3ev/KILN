@@ -30,7 +30,13 @@ export default defineConfig({
   workers: 1,
   retries: process.env["CI"] ? 2 : 0,
   reporter: process.env["CI"] ? [["line"], ["html", { open: "never" }]] : "line",
-  expect: { timeout: 10_000, toHaveScreenshot: { animations: "disabled", caret: "hide" } },
+  expect: {
+    timeout: 10_000,
+    // "hide" injects inline styles that can land before React hydrates, and
+    // Next then paints a mismatch badge into the screenshot. Nothing in the
+    // captured views is focused, so there is no caret to hide.
+    toHaveScreenshot: { animations: "disabled", caret: "initial" },
+  },
   use: {
     baseURL: "http://127.0.0.1:3101",
     trace: "retain-on-failure",
