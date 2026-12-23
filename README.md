@@ -61,6 +61,7 @@ prose. The short version:
 ```bash
 pnpm test          # unit + integration (Vitest)
 pnpm test:e2e      # Playwright
+# KILN_CHROMIUM_PATH=/path/to/chromium uses a browser already on the machine
 pnpm demo:run      # full persisted sandbox build and sales smoke
 pnpm run:replay -- <runId> # isolated mock replay; exits nonzero on artifact drift
 ```
