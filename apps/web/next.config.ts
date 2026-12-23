@@ -3,6 +3,8 @@ import { resolve } from "node:path";
 
 const config: NextConfig = {
   reactStrictMode: true,
+  // The badge sits on top of the account name, and in every screenshot baseline.
+  devIndicators: false,
   // Internal packages ship TypeScript source rather than a build artifact, so
   // there is no build step between editing a package and seeing it in the app.
   transpilePackages: [

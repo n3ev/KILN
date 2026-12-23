@@ -1,5 +1,6 @@
 "use client";
 
+import { estimateFor } from "../../../lib/estimates";
 import { SLOT_QUESTIONS, SlotKey, type SlotKey as SlotKeyValue } from "@kiln/contracts";
 import { Badge, Button, CostMeter, Field, Panel, PanelHeader, Textarea } from "@kiln/ui";
 import { useRouter } from "next/navigation";
@@ -13,9 +14,9 @@ const makeSlots = (): Record<SlotKeyValue, SlotDraft> => Object.fromEntries(
 ) as Record<SlotKeyValue, SlotDraft>;
 
 const plans = {
-  physical: { label: "Physical commerce", duration: "80–110 minutes", cost: "£6–£12 build credits", build: ["Demand validation and landed-cost model", "Brand system and product catalogue", "Staged Shopify storefront", "Compliance, test checkout, and launch pack"] },
-  digital: { label: "Digital product", duration: "55–80 minutes", cost: "£4–£8 build credits", build: ["Demand validation and offer architecture", "Brand and deliverable specification", "Checkout plus signed delivery surface", "Nurture sequence and launch pack"] },
-  service: { label: "Local service", duration: "60–90 minutes", cost: "£4–£9 build credits", build: ["Local demand and competitor analysis", "Service menu, price ladder, and brand", "Booking and quote-request flow", "Area pages, compliance, and launch pack"] },
+  physical: { label: "Physical commerce", build: ["Demand validation and landed-cost model", "Brand system and product catalogue", "Staged Shopify storefront", "Compliance, test checkout, and launch pack"] },
+  digital: { label: "Digital product", build: ["Demand validation and offer architecture", "Brand and deliverable specification", "Checkout plus signed delivery surface", "Nurture sequence and launch pack"] },
+  service: { label: "Local service", build: ["Local demand and competitor analysis", "Service menu, price ladder, and brand", "Booking and quote-request flow", "Area pages, compliance, and launch pack"] },
 } as const;
 
 function inferArchetype(text: string): keyof typeof plans {
@@ -39,6 +40,7 @@ export function IntakeWizard() {
   const resolved = SlotKey.options.filter((key) => slots[key].status !== "unanswered").length;
   const archetype = inferArchetype(`${idea} ${slots.offer.value}`);
   const plan = plans[archetype];
+  const estimate = estimateFor({ archetype });
   const planStep = SlotKey.options.length + 1;
 
   const canContinue = useMemo(() => {
@@ -120,8 +122,8 @@ export function IntakeWizard() {
             <Panel>
               <PanelHeader title="Build plan" meta={`${plan.label} · guided autonomy`} />
               <div className="k-panel-body">
-                <CostMeter spentMicros={0} budgetMicros={archetype === "physical" ? 12_000_000 : 9_000_000} elapsed="estimated" estimate={plan.duration} />
-                <dl className="k-plan-facts"><div><dt>Duration</dt><dd>{plan.duration}</dd></div><div><dt>Internal cost</dt><dd>{plan.cost}</dd></div><div><dt>Hard gates</dt><dd>Brand, offer & price, spend, publish</dd></div></dl>
+                <CostMeter spentMicros={0} budgetMicros={estimate?.costMicros ?? 0} elapsed="Not started" estimate={estimate?.duration} />
+                <dl className="k-plan-facts"><div><dt>Duration</dt><dd>{estimate?.duration ?? "Not known yet"}</dd></div><div><dt>Build cost, from credits</dt><dd>{estimate ? `${estimate.cost} at most` : "Not known yet"}</dd></div><div><dt>Stops for you at</dt><dd>Brand, offer and price, spending, publishing</dd></div></dl>
                 <ol className="k-build-manifest">{plan.build.map((item) => <li key={item}>{item}</li>)}</ol>
               </div>
             </Panel>

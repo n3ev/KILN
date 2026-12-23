@@ -1,3 +1,5 @@
+import type { Metadata } from "next";
+import { playbookName } from "../../../lib/labels";
 import Link from "next/link";
 import { Badge, Panel, PanelHeader, Empty, formatMicros } from "@kiln/ui";
 import { listRuns } from "../../../lib/queries";
@@ -5,6 +7,8 @@ import { listRuns } from "../../../lib/queries";
 const tone = (status: string) =>
   status === "succeeded" ? "positive" : status === "failed" ? "critical" :
   status === "waiting_on_checkpoint" ? "warning" : "accent";
+
+export const metadata: Metadata = { title: "Runs" };
 
 export default async function RunsPage() {
   const runs = await listRuns();
@@ -26,13 +30,13 @@ export default async function RunsPage() {
                   {run.ventureName}
                 </Link>
                 <div style={{ color: "var(--k-text-muted)", fontSize: "var(--k-text-xs)" }}>
-                  {run.playbookId} · {run.autonomy}
-                  {run.currentPhase ? ` · ${run.currentPhase}` : ""}
+                  {playbookName(run.playbookId)}, {run.autonomy}
+                  {run.currentPhase && run.status !== "succeeded" ? `, now in ${run.currentPhase}` : ""}
                 </div>
               </div>
               <div style={{ display: "flex", gap: "var(--k-space-4)", alignItems: "center" }}>
                 <span className="k-num" style={{ fontSize: "var(--k-text-xs)", color: "var(--k-text-muted)" }}>
-                  {formatMicros(run.spentMicros)} / {formatMicros(run.budgetMicros)}
+                  {formatMicros(run.spentMicros)} of {formatMicros(run.budgetMicros)}
                 </span>
                 <Badge tone={tone(run.status)}>{run.status.replace(/_/g, " ")}</Badge>
               </div>

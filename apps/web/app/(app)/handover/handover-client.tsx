@@ -3,10 +3,13 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Badge, Button, Field, Panel, PanelHeader, Textarea } from "@kiln/ui";
+import { formatInstant } from "@kiln/ui/format";
 import type { HandoverSummary } from "../../../lib/handover";
 
 const KEY_COMMANDS = `openssl genpkey -algorithm X25519 -out kiln-break-glass-private.pem
 openssl pkey -in kiln-break-glass-private.pem -pubout -out kiln-break-glass-public.pem`;
+
+const CUSTODY: Readonly<Record<string, string>> = { managed: "held by KILN for you", delegated: "yours, operated by KILN", transferred: "transferred to you" };
 
 function messageFrom(body: unknown, fallback: string): string {
   if (body && typeof body === "object" && "error" in body && typeof body.error === "string") return body.error;
@@ -64,7 +67,7 @@ export function HandoverClient({ summary }: { summary: HandoverSummary }) {
       <Panel>
         <PanelHeader
           title="Customer-held recovery key"
-          meta={summary.key.registered ? `Registered · ${summary.key.fingerprint?.slice(0, 16)}…` : "Required before an encrypted packet can be created"}
+          meta={summary.key.registered ? `Registered, ${summary.key.fingerprint?.slice(0, 16)}…` : "Required before an encrypted packet can be created"}
           action={summary.key.registered ? <Badge tone="positive">ready</Badge> : <Badge tone="warning">not registered</Badge>}
         />
         <div className="k-panel-body" style={{ display: "grid", gap: "var(--k-space-4)" }}>
@@ -83,7 +86,7 @@ export function HandoverClient({ summary }: { summary: HandoverSummary }) {
           </div>
           {summary.key.registeredAt ? (
             <div className="k-panel-meta" style={{ display: "grid", gap: 4 }}>
-              <p>Algorithm {summary.key.algorithm} · registered {new Date(summary.key.registeredAt).toLocaleString()}</p>
+              <p>{summary.key.algorithm} key, registered {formatInstant(summary.key.registeredAt)}</p>
               <code style={{ overflowWrap: "anywhere" }}>SHA-256 {summary.key.fingerprint}</code>
               <p>Rotation applies to new packets only. Keep an old private key until its packets have been replaced.</p>
             </div>
@@ -97,21 +100,21 @@ export function HandoverClient({ summary }: { summary: HandoverSummary }) {
           <Panel key={venture.id}>
             <PanelHeader
               title={venture.name}
-              meta={`${venture.assets.length} asset${venture.assets.length === 1 ? "" : "s"} · ${venture.ownershipMode} custody`}
+              meta={`${venture.assets.length} asset${venture.assets.length === 1 ? "" : "s"}, ${CUSTODY[venture.ownershipMode] ?? venture.ownershipMode}`}
               action={<Badge tone={venture.ownershipMode === "transferred" ? "positive" : "neutral"}>{venture.status}</Badge>}
             />
             {venture.assets.length > 0 ? venture.assets.map((asset) => (
               <div className="k-row" key={asset.id}>
                 <div>
                   <strong style={{ fontSize: "var(--k-text-sm)" }}>{asset.displayName}</strong>
-                  <div className="k-panel-meta">{asset.kind} · {asset.provider}{asset.externalId ? ` · ${asset.externalId}` : ""}</div>
+                  <div className="k-panel-meta">{asset.kind}, {asset.provider}{asset.externalId ? `, ${asset.externalId}` : ""}</div>
                 </div>
                 <div style={{ display: "flex", gap: "var(--k-space-2)" }}><Badge>{asset.ownershipMode}</Badge><Badge tone={asset.status === "active" ? "positive" : "neutral"}>{asset.status}</Badge></div>
               </div>
             )) : <div className="k-panel-body"><p className="k-panel-meta">No provisioned assets are recorded for this venture yet.</p></div>}
             <div className="k-panel-body" style={{ borderTop: "1px solid var(--k-border)", display: "grid", gap: "var(--k-space-3)" }}>
               {venture.latestPacket ? (
-                <p className="k-panel-meta">Latest encrypted packet: {venture.latestPacket.status} · {new Date(venture.latestPacket.createdAt).toLocaleString()} · key {venture.latestPacket.keyFingerprint.slice(0, 12)}…</p>
+                <p className="k-panel-meta">Latest encrypted packet: {venture.latestPacket.status}, {formatInstant(venture.latestPacket.createdAt)}, key {venture.latestPacket.keyFingerprint.slice(0, 12)}…</p>
               ) : null}
               <div style={{ display: "flex", gap: "var(--k-space-3)", alignItems: "center", flexWrap: "wrap" }}>
                 <Button variant="primary" disabled={unavailable || starting === venture.id} onClick={() => void start(venture.id)}>

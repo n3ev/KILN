@@ -201,28 +201,6 @@ export async function getArtifact(runId: string, artifactId: string): Promise<Ar
   });
 }
 
-const MetricPoint = z.object({
-  metric_key: z.string(),
-  ts: DateLike,
-  value: z.union([z.string(), z.number()]).transform(String),
-  currency: z.string().nullable(),
-});
-export type MetricPoint = z.infer<typeof MetricPoint>;
-
-export async function ventureMetrics(ventureId: string, days = 30): Promise<MetricPoint[]> {
-  if (!Uuid.safeParse(ventureId).success) return [];
-  const safeDays = Math.max(1, Math.min(365, Math.floor(days)));
-  return withSessionAccount(async (tx, session) =>
-    rowsOf<unknown>(await tx.execute(sql`
-      SELECT m.metric_key, m.ts, m.value, m.currency FROM metric_snapshots m
-      JOIN ventures v ON v.id = m.venture_id
-      WHERE m.venture_id = ${ventureId} AND v.account_id = ${session.accountId}
-        AND m.ts > now() - (${safeDays} || ' days')::interval
-      ORDER BY m.ts ASC
-    `)).map((row) => MetricPoint.parse(row)),
-  );
-}
-
 const RawCheckpoint = z.object({
   id: Uuid,
   run_id: Uuid,

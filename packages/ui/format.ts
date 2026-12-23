@@ -33,6 +33,14 @@ export function formatRatio(ratio: number): string {
   return `${(ratio * 100).toFixed(ratio < 0.1 ? 2 : 1)}%`;
 }
 
+/** `1 Aug 2026, 09:42 UTC`. Named zone, because a bare time invites the reader to assume theirs. */
+export function formatInstant(iso: string): string {
+  const text = new Date(iso).toLocaleString("en-GB", {
+    day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "UTC",
+  });
+  return `${text} UTC`;
+}
+
 /** Relative time that degrades honestly rather than claiming freshness. */
 export function formatAge(iso: string, now: Date = new Date()): string {
   const seconds = Math.max(0, Math.floor((now.getTime() - new Date(iso).getTime()) / 1000));

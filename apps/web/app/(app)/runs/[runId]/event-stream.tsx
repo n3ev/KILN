@@ -2,18 +2,20 @@
 
 import { HumanDirectiveReceipt, RunEventRecord, type Checkpoint, type RunEventRecord as RunEventRecordValue } from "@kiln/contracts";
 import { ArtifactCard, Badge, Button, CostMeter, Empty, Field, Panel, PanelHeader, PhaseRail, Tabs, Textarea } from "@kiln/ui";
+import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArtifactView, type ArtifactView as ArtifactValue, type RunView } from "../../../../lib/view-contracts";
-import { ArtifactReading } from "./artifact-reading";
+import { ArtifactReading } from "../../../../components/artifact-reading";
+import { estimateFor } from "../../../../lib/estimates";
+import { playbookName, sentenceCase } from "../../../../lib/labels";
 import { TheatreEventCard } from "./event-card";
+import { indexEvents, isRoutine } from "./event-copy";
 import { additionalSpend, buildTimeline, derivePhases, deriveStatus, isTerminalStatus, replayDelayMs } from "./theatre-state";
 
 const duration = (millis: number) => {
   const minutes = Math.max(0, Math.floor(millis / 60_000));
   return minutes < 60 ? `${minutes}m elapsed` : `${Math.floor(minutes / 60)}h ${minutes % 60}m elapsed`;
 };
-
-const estimateFor = (playbook: string) => playbook === "physical-shopify" ? "90m estimate" : playbook === "digital-product" ? "70m estimate" : "75m estimate";
 
 export function EventStream({ run, initialEvents, initialArtifacts, initialCheckpoints }: { run: RunView; initialEvents: RunEventRecordValue[]; initialArtifacts: ArtifactValue[]; initialCheckpoints: Checkpoint[] }) {
   const [events, setEvents] = useState(initialEvents);
@@ -28,6 +30,7 @@ export function EventStream({ run, initialEvents, initialArtifacts, initialCheck
   const [replayActive, setReplayActive] = useState(false);
   const [replayCursor, setReplayCursor] = useState(initialEvents.length);
   const [replaySpeed, setReplaySpeed] = useState<1 | 4 | 16>(4);
+  const [showRoutine, setShowRoutine] = useState(false);
   const [audioEnabled, setAudioEnabled] = useState(false);
   const [now, setNow] = useState(() => Date.now());
   const initialLastSeq = useRef(Math.max(-1, ...initialEvents.map((event) => event.seq)));
@@ -40,7 +43,9 @@ export function EventStream({ run, initialEvents, initialArtifacts, initialCheck
   const visibleEvents = useMemo(() => replayMode ? events.slice(0, replayCursor) : events, [events, replayCursor, replayMode]);
   const status = deriveStatus(replayMode ? "queued" : run.status, visibleEvents);
   const phases = useMemo(() => derivePhases(visibleEvents), [visibleEvents]);
-  const timeline = useMemo(() => buildTimeline(visibleEvents), [visibleEvents]);
+  const donePhases = phases.filter((phase) => phase.status === "succeeded" || phase.status === "skipped").length;
+  const eventIndex = useMemo(() => indexEvents(visibleEvents), [visibleEvents]);
+  const timeline = useMemo(() => buildTimeline(visibleEvents).filter((item) => showRoutine || item.kind === "thinking" || !isRoutine(item.record.payload)), [showRoutine, visibleEvents]);
   const artifactMap = useMemo(() => new Map(artifacts.map((artifact) => [artifact.id, artifact])), [artifacts]);
   const replayArtifactIds = useMemo(() => new Set<string>(visibleEvents.flatMap(({ payload }) => payload.type === "artifact.written" ? [payload.artifactId] : [])), [visibleEvents]);
   const mountedArtifacts = replayMode ? artifacts.filter((artifact) => replayArtifactIds.has(artifact.id)) : artifacts;
@@ -181,11 +186,11 @@ export function EventStream({ run, initialEvents, initialArtifacts, initialCheck
   return (
     <>
       <div className="k-theatre-heading">
-        <div><h1 className="k-page-title">{run.ventureName}</h1><p className="k-page-lede">{run.playbookId} · {run.autonomy} autonomy</p></div>
+        <div><h1 className="k-page-title">{run.ventureName}</h1><p className="k-page-lede">{playbookName(run.playbookId)}, {run.autonomy} autonomy</p></div>
         <div className="k-run-state"><Badge tone={status === "succeeded" ? "positive" : status === "failed" ? "critical" : status === "waiting_on_checkpoint" ? "warning" : "accent"}>{status.replace(/_/g, " ")}</Badge><span className="k-connection" data-state={connection}>{connection}</span></div>
       </div>
       <div className="k-theatre-chrome">
-        <CostMeter spentMicros={spent} budgetMicros={run.budgetMicros} elapsed={elapsed} estimate={estimateFor(run.playbookId)} />
+        <CostMeter spentMicros={spent} budgetMicros={run.budgetMicros} elapsed={elapsed} estimate={estimateFor({ playbookId: run.playbookId })?.duration} />
         <div className="k-replay-controls" aria-label="Run playback controls">
           {isTerminalStatus(status) ? <>
             <Button size="sm" variant="secondary" onClick={() => replayActive ? setReplayActive(false) : replayMode && replayCursor < events.length ? setReplayActive(true) : startReplay()}>
@@ -198,12 +203,12 @@ export function EventStream({ run, initialEvents, initialArtifacts, initialCheck
         </div>
       </div>
       <div className="k-theatre">
-        <Panel className="k-theatre-rail"><PanelHeader title="Phases" meta={`${phases.filter((phase) => phase.status === "succeeded" || phase.status === "skipped").length} of ${phases.length} complete`} />{phases.length ? <PhaseRail phases={phases} /> : <Empty title="Planner is preparing" body="The rail is reconstructed from phase events." />}</Panel>
+        <Panel className="k-theatre-rail"><PanelHeader title="Phases" meta={isTerminalStatus(status) ? `${donePhases} of ${phases.length} done` : `${donePhases} done so far`} />{phases.length ? <PhaseRail phases={phases} /> : <Empty title="Planning the build" body="Phases appear here once the plan is set." />}</Panel>
         <div className="k-theatre-centre">
-          <Panel><PanelHeader title="Build stream" meta={`${visibleEvents.length}${replayMode ? ` of ${events.length}` : ""} validated events · ${replayActive ? `replaying ${replaySpeed}×` : connection}`} /><div className="k-event-feed">{timeline.length ? timeline.map((item) => <TheatreEventCard key={item.kind === "thinking" ? item.id : item.record.id} item={item} events={visibleEvents} checkpoints={checkpointMap} artifacts={artifactMap} onArtifactSelect={setSelectedArtifactId} onCheckpointDecided={(id, status) => setCheckpoints((current) => current.map((checkpoint) => checkpoint.id === id ? { ...checkpoint, status } : checkpoint))} />) : <Empty title={replayMode ? "Replay ready" : "Quiet so far"} body={replayMode ? "Playback will reveal each validated event in sequence." : "The first typed event will appear here."} />}</div></Panel>
-          <Panel className="k-intervention"><PanelHeader title="Intervene" meta="The Planner applies it now when safe, otherwise at the next phase boundary." /><div className="k-panel-body"><Field label="Instruction" htmlFor="directive"><Textarea id="directive" rows={2} value={directive} onChange={(event) => { setDirective(event.target.value); setDirectiveState("idle"); }} placeholder="Make the packaging brief less minimal." /></Field><div className="k-intervention-actions"><Button variant="primary" size="sm" disabled={!directive.trim() || directiveState === "sending" || isTerminalStatus(status)} onClick={() => void sendDirective()}>{directiveState === "sending" ? "Routing…" : "Send to Planner"}</Button>{directiveState === "queued" ? <span className="k-decision-ok">{directiveQueuedFor === "current_phase" ? "Queued for the current phase" : "Queued for the next phase"}</span> : directiveState === "error" ? <span className="k-decision-stop">Could not route the instruction</span> : isTerminalStatus(status) ? <span className="k-muted">This run is complete</span> : null}</div></div></Panel>
+          <Panel><PanelHeader title="Build stream" meta={replayMode ? `Replaying ${visibleEvents.length} of ${events.length} events` : `${events.length} events`} action={<Button size="sm" variant="ghost" aria-pressed={showRoutine} onClick={() => setShowRoutine((shown) => !shown)}>{showRoutine ? "Hide bookkeeping" : "Show bookkeeping"}</Button>} /><div className="k-event-feed">{timeline.length ? timeline.map((item) => <TheatreEventCard key={item.kind === "thinking" ? item.id : item.record.id} item={item} index={eventIndex} checkpoints={checkpointMap} artifacts={artifactMap} onArtifactSelect={setSelectedArtifactId} onCheckpointDecided={(id, status) => setCheckpoints((current) => current.map((checkpoint) => checkpoint.id === id ? { ...checkpoint, status } : checkpoint))} />) : <Empty title={replayMode ? "Replay ready" : "Quiet so far"} body={replayMode ? "Events appear here in the order they happened." : "The first step of the build will appear here."} />}</div></Panel>
+          <Panel className="k-intervention"><PanelHeader title="Change something" meta="Applied now when it is safe to, otherwise at the start of the next phase." /><div className="k-panel-body"><Field label="Instruction" htmlFor="directive"><Textarea id="directive" rows={2} value={directive} onChange={(event) => { setDirective(event.target.value); setDirectiveState("idle"); }} placeholder="Make the packaging brief less minimal." /></Field><div className="k-intervention-actions"><Button variant="primary" size="sm" disabled={!directive.trim() || directiveState === "sending" || isTerminalStatus(status)} onClick={() => void sendDirective()}>{directiveState === "sending" ? "Sending…" : "Send instruction"}</Button>{directiveState === "queued" ? <span className="k-decision-ok">{directiveQueuedFor === "current_phase" ? "Queued for this phase" : "Queued for the next phase"}</span> : directiveState === "error" ? <span className="k-decision-stop">Could not send the instruction. Try again.</span> : isTerminalStatus(status) ? <span className="k-muted">This run is complete</span> : null}</div></div></Panel>
         </div>
-        <Panel className="k-artifact-panel"><PanelHeader title="Artifacts" meta={`${mountedArtifacts.length} mounted`} /><div className="k-artifact-list">{mountedArtifacts.map((artifact) => <ArtifactCard key={artifact.id} type={artifact.type} version={artifact.version} status={artifact.status} selected={selectedArtifactId === artifact.id} quality={artifact.quality} onSelect={() => setSelectedArtifactId(artifact.id)} />)}</div>{selectedArtifact ? <div className="k-artifact-preview"><Tabs items={[{ id: "preview", label: "Reading view", content: <article className="k-artifact-reading"><header><h3>{selectedArtifact.type.replace(/_/g, " ")}</h3><p>Version {selectedArtifact.version} · {selectedArtifact.status}</p></header><ArtifactReading artifact={selectedArtifact} /></article> }, { id: "raw", label: "Raw JSON", content: <pre className="k-json-view">{JSON.stringify(selectedArtifact, null, 2)}</pre> }]} /></div> : <Empty title="Select an artifact" body="New artifacts mount here as their events arrive." />}</Panel>
+        <Panel className="k-artifact-panel"><PanelHeader title="Artifacts" meta={mountedArtifacts.length === 1 ? "1 finished" : `${mountedArtifacts.length} finished`} /><div className="k-artifact-list">{mountedArtifacts.map((artifact) => <ArtifactCard key={artifact.id} type={artifact.type} version={artifact.version} status={artifact.status} selected={selectedArtifactId === artifact.id} quality={artifact.quality} onSelect={() => setSelectedArtifactId(artifact.id)} />)}</div>{selectedArtifact ? <div className="k-artifact-preview"><Tabs items={[{ id: "preview", label: "Read", content: <article className="k-artifact-reading"><header><h3>{sentenceCase(selectedArtifact.type)}</h3><p>Version {selectedArtifact.version}, {selectedArtifact.status}. <Link className="k-text-link" href={`/artifacts/${selectedArtifact.id}`}>Open full page</Link></p></header><ArtifactReading artifact={selectedArtifact} /></article> }, { id: "raw", label: "Raw JSON", content: <pre className="k-json-view">{JSON.stringify(selectedArtifact, null, 2)}</pre> }]} /></div> : <Empty title="Select an artifact" body="Finished work opens here as it arrives." />}</Panel>
       </div>
     </>
   );
