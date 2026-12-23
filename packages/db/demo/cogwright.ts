@@ -1,0 +1,58 @@
+import type { DemoVenture } from "./types.js";
+
+export const cogwright: DemoVenture = {
+  currency: "GBP",
+  merchandisingNotes: "Put the commuter service first and price it in the button. Puncture call-outs bring people in and lose money past 8 km, so the booking form checks the postcode before it offers a slot.",
+  items: [
+    {
+      sku: "commuter-service", handle: "commuter-service", title: "Commuter service", kind: "Workshop service", price: 85, cost: 31, minutes: 75,
+      short: "A full service at your workplace, finished before you ride home.",
+      description: "We come to the bike rack at work, do the job there, and text you when it is finished. It takes about seventy-five minutes. Brakes are adjusted and the pads measured. Gears are indexed, the chain is checked for wear, and both wheels are trued to within a millimetre. Everything that should be tight gets a torque wrench.\n\nThe price covers labour and small consumables such as cables and grease. Bigger parts are quoted by text with a photograph, and nothing is fitted until you reply. If a chain is worn past 0.75% we will tell you what happens if you leave it, which is that the cassette goes next.\n\nWe need two metres of space and somewhere the bike can stay locked. Rain is fine because the van has an awning. High wind is not, and if it is forecast we will move you to the next day and knock ten pounds off.",
+      facts: [["Time on site", "75 minutes"], ["Area", "12 km from Leeds station"], ["Parts", "Quoted before fitting"], ["Guarantee", "Labour, 60 days"]],
+      photographs: ["Mechanic truing a wheel beside an office bike rack", "Chain gauge showing 0.75% wear", "Van with awning out in light rain"],
+      demand: [5, 5],
+    },
+    {
+      sku: "puncture-callout", handle: "puncture-callout", title: "Puncture call-out", kind: "Repair", price: 32, cost: 17.5, minutes: 25,
+      short: "New tube fitted where you are, usually inside two hours.",
+      description: "Send your location and a photograph of the tyre. If we are working within 8 km we will give you a time, and on weekdays that is usually inside two hours. If we cannot make it we say so straight away, so you can walk to the train.\n\nThe price includes a new tube and the check that people skip, which is running a cloth round the inside of the tyre to find whatever caused it. Often it is still stuck in there. Fit a tube without looking and you will be doing it again on Thursday.\n\nWe carry the common sizes from 20 inch to 700c. Tubeless plugs cost the same. Hub gears and enclosed chaincases take longer, so those are £12 more and we will tell you before setting off.\n\nWe do not work at the roadside on anything faster than a 30 mph road. Wheel it to a side street and we will meet you there.",
+      facts: [["Time on site", "25 minutes"], ["Area", "8 km from Leeds station"], ["Includes", "Tube and tyre inspection"], ["Hub gears", "£12 extra"]],
+      photographs: ["Cloth being run round the inside of a tyre", "Selection of tubes in the van drawer", "Wheel out, bike resting on its side in a quiet street"],
+      demand: [5, 5],
+    },
+    {
+      sku: "brake-overhaul", handle: "brake-overhaul", title: "Brake overhaul", kind: "Repair", price: 58, cost: 22, minutes: 50,
+      short: "Pads, cables or a hydraulic bleed, tested on a hill before we hand it back.",
+      description: "Pull the lever. If it reaches the bar, or the bike takes noticeably longer to stop in the wet, this is the one to book. We strip both brakes, clean the callipers and replace pads and inner cables. Hydraulic brakes get a bleed instead of cables, with the correct fluid for the make.\n\nPads are included up to £14 a pair. Rotors are extra and we measure them in front of you, because the wear limit is stamped on the metal and you can read it yourself.\n\nAfterwards one of us rides it. There is a test we use on any hill going: ten stops from about 20 km/h, which beds the pads in and shows up anything loose. You get the bike back with the brakes already working and not with instructions to take it easy for a week.\n\nAllow fifty minutes. Most people book it for a lunch hour.",
+      facts: [["Time on site", "50 minutes"], ["Pads", "Included up to £14 a pair"], ["Hydraulic bleed", "Included"], ["Test", "Ten stops, ridden by us"]],
+      photographs: ["Worn pad beside a new one", "Rotor measured with callipers, wear limit visible", "Bleed kit attached to a lever"],
+      demand: [3, 3],
+    },
+  ],
+  brand: {
+    brief: "Repairs in progress at real bike racks. Hands and tools in frame, weather included.",
+    photography: "Handheld, close to the work, taken from where the customer would stand.", lighting: "Whatever the day is doing.",
+    tokens: { tone: "utilitarian", palette: { preferredHue: 92, dark: true } },
+    palette: "High-visibility yellow against wet tarmac and steel.", composition: "Tool and part sharp, street out of focus behind.",
+    avoid: ["Racing bikes in studios", "Posed handshakes", "Clean overalls"],
+    attributes: [["Prompt", "gives a time, or says no straight away"], ["Plain", "explains the fault the way a friend with a workshop would"], ["Fair", "quotes before fitting and shows the measurement"]],
+    writes: ["If we cannot make it we say so straight away, so you can walk to the train.", "The wear limit is stamped on the metal and you can read it yourself."],
+    neverWrites: ["Your one-stop shop for all things cycling.", "Passionate about bikes since day one."],
+  },
+  strategy: {
+    positioning: "For people in Leeds who ride to work and own one bike, Cogwright repairs it at the office rack and has it ready before the ride home.",
+    portrait: "Priya, 42, a hospital administrator who rides 7 km each way and has no second bike.",
+    situation: "Shops quote four days in spring. She needs the bike tomorrow.", trigger: "A brake lever that reached the handlebar on a wet Tuesday.",
+    currentSolution: "She takes the bus for a week, or puts the repair off.",
+    frustrations: ["Dropping the bike off means two journeys without it", "Quotes grow between drop-off and collection"],
+    criteria: ["A specific time that is kept", "A price known before the work starts"], places: ["Employer cycle-to-work groups", "Local search on a phone, standing beside the bike", "Leeds cycling campaign mailing list"],
+    thesis: "The bike never leaves the rack, so the repair costs the rider no journeys at all.",
+    tradeoff: "Six or seven jobs a day is the ceiling. This cannot be the cheapest repair in the city.",
+    defensibility: "Anyone can buy a van. Standing arrangements with large employers take a year to win and are rarely moved.",
+    objections: [["A shop would be cheaper", "landing", "Set the price beside the cost of a week of bus fares."], ["How do I know the quote will hold?", "product", "Show a sample text quote with the photograph attached."], ["What if it is raining?", "checkout", "Answer it in the booking confirmation, with the wind policy."]],
+    competesIn: "Bicycle repair in central Leeds",
+    bet: "Three employers offering an on-site day each month will fill half the diary at no advertising cost.",
+    success: "12 booked site days by week 13", abandonIf: "Two of the first five employers drop the arrangement after one visit.",
+    milestones: [[3, "First employer site day", "Six services in one visit"], [8, "Three employers on a monthly rota", "Three signed arrangements"], [13, "Half the diary from site days", "50% of bookings by source"]],
+  },
+};

@@ -1,0 +1,58 @@
+import type { DemoVenture } from "./types.js";
+
+export const ledger: DemoVenture = {
+  currency: "USD",
+  merchandisingNotes: "Sell the Studio system first. The invoice tracker exists for people who are not ready to move everything, and it upgrades cleanly.",
+  items: [
+    {
+      sku: "LK-STUDIO", handle: "studio-system", title: "Studio system", kind: "Notion template", price: 79, cost: 2.9,
+      short: "Clients, projects, hours and invoices in one Notion workspace, already linked together.",
+      description: "The Studio system is five databases that already know about each other. Add a client, start a project under it, and the hours you log flow through to an invoice without being typed twice. It was built around how a one-person design practice bills: some fixed fees, some hourly work, and a deposit that everybody forgets to subtract.\n\nSetup takes about forty minutes. There is a checklist on the first page and it tells you what to delete at the end. The sample client is called Hollis & Co. Leave them in until your first real invoice goes out, because the formulas are easier to follow with numbers in them.\n\nIt runs on Notion's free plan. Nothing here needs automations or a paid seat. If you work with a bookkeeper, share the Quarter page and they will see totals but not client notes.\n\nUpdates are free for as long as we sell it. You get an email with a changelog, and you choose whether to copy the new version over.",
+      facts: [["Databases", "5, linked"], ["Set-up time", "About 40 minutes"], ["Notion plan", "Free plan is enough"], ["Licence", "One person, unlimited clients"]],
+      photographs: ["Project page with hours rolling into an invoice total", "Quarter page as a bookkeeper sees it", "The setup checklist, half ticked"],
+      demand: [5, 6],
+    },
+    {
+      sku: "LK-INVOICE", handle: "invoice-tracker", title: "Invoice tracker", kind: "Notion template", price: 29, cost: 1.4,
+      short: "Knows what is owed, what is late, and which client to write to this morning.",
+      description: "One database and three views. The first shows what you are owed. The second shows what is late, sorted by how awkward the email is going to be, which in practice means by days overdue. The third is a log of money that has arrived.\n\nEach invoice carries its own reminder text. Seven days late gets a light nudge. At thirty days the wording changes and quotes your payment terms back to the client. You still send the email yourself, because Notion cannot, and because you will want to change a line.\n\nDeposits are handled properly. Enter the project fee and the deposit already paid, and the balance works itself out.\n\nIf you later buy the Studio system, write to us and we take the $29 off. The invoices move across by dragging them into the new database, and nothing has to be exported.",
+      facts: [["Databases", "1, with 3 views"], ["Reminder texts", "3, editable"], ["Set-up time", "10 minutes"], ["Upgrade", "Price comes off the Studio system"]],
+      photographs: ["Late view sorted by days overdue", "A single invoice with its reminder text open", "Deposit and balance fields filled in"],
+      demand: [5, 5],
+    },
+    {
+      sku: "LK-SCOPE", handle: "scope-kit", title: "Scope kit", kind: "Document pack", price: 45, cost: 1.8,
+      short: "A proposal, a change request and the email that says no, written for designers.",
+      description: "Most scope arguments are lost before the project starts, in a proposal that says \"branding\" and nothing about how many rounds. The Scope kit is nine documents for the points where that goes wrong.\n\nThe proposal template has a page called What this does not include. It is the most useful page in the pack and clients rarely object to it. There is a one-page change request, priced by the hour or by the item, and an email for sending it that does not apologise. Another covers the client who goes quiet for six weeks and then wants everything by Friday.\n\nYou get each document as a Notion page and a Google Doc. They are written in plain English. A solicitor has not reviewed them for your country, so treat the contract clauses as a starting point and have them checked.\n\nThe kit works alone. It also slots into the Studio system, where a signed change request updates the project fee.",
+      facts: [["Documents", "9"], ["Formats", "Notion and Google Docs"], ["Legal review", "Not included"], ["Licence", "One person"]],
+      photographs: ["The exclusions page from the proposal", "A completed change request with two priced items", "All nine documents listed in Notion"],
+      demand: [4, 2],
+    },
+  ],
+  brand: {
+    brief: "A tidy desk belonging to someone who has work to do. Screens show real numbers and nobody is smiling at them.",
+    photography: "Flat, straight-on captures of the product with plausible client data.", lighting: "Even and neutral, no screen glow.",
+    tokens: { tone: "technical", palette: { preferredHue: 152, dark: false } },
+    palette: "Paper white, ledger green and one red for overdue.", composition: "Interface cropped tightly to the fields being discussed.",
+    avoid: ["Laptops at an angle on wooden tables", "Illustrated people", "Upward graphs"],
+    attributes: [["Practical", "says how long set-up takes before saying what it does"], ["Unembarrassed", "talks about money and late clients in ordinary words"], ["Limited", "states what the template cannot do"]],
+    writes: ["You still send the email yourself, because Notion cannot.", "The first page tells you what to delete at the end."],
+    neverWrites: ["Supercharge your freelance workflow.", "The last template you will ever need."],
+  },
+  strategy: {
+    positioning: "For independent designers who bill their own clients, Ledger Kit is a set of Notion templates that carries a job from proposal to paid without typing anything twice.",
+    portrait: "Tom, 31, two years out of an agency, with six active clients and a spreadsheet he no longer trusts.",
+    situation: "He already lives in Notion. His money lives somewhere else.", trigger: "Finding an invoice he never sent, four months late.",
+    currentSolution: "A spreadsheet, a notes app and his memory.",
+    frustrations: ["Free templates look good and break on the second client", "Accounting software assumes he has an accountant"],
+    criteria: ["Works on the free Notion plan", "Can be set up in one evening"], places: ["r/freelance", "Notion's template gallery", "Newsletters aimed at independent designers"],
+    thesis: "Every template is built around a deposit, because designers take deposits and general-purpose templates forget them.",
+    tradeoff: "It is only for one-person practices. Teams will outgrow it in a month.",
+    defensibility: "Templates are copied within weeks. The upgrade path between products is harder to lift than any single page.",
+    objections: [["There are hundreds of free ones", "landing", "Show the deposit being subtracted, which the free ones do not do."], ["What if Notion changes something?", "product", "Point to the changelog and the dates on it."], ["I will buy it and never set it up", "checkout", "Give the set-up time in minutes and offer a refund for 30 days."]],
+    competesIn: "Paid Notion templates for freelancers",
+    bet: "People who buy the invoice tracker will move up to the Studio system within sixty days if the price is taken off.",
+    success: "20% of tracker buyers upgrade by week 13", abandonIf: "Fewer than 5% have upgraded after the first hundred tracker sales.",
+    milestones: [[1, "Upgrade credit working end to end", "First credited upgrade"], [5, "Listed in the Notion gallery", "Gallery sessions recorded in analytics"], [13, "Upgrade rate proven", "100 tracker buyers measured"]],
+  },
+};
