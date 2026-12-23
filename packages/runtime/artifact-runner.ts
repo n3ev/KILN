@@ -16,6 +16,7 @@ import type { ChatResult } from "@kiln/model-gateway";
 import type { PhaseDef, Playbook } from "@kiln/playbooks";
 import { formatForRewrite, rubricFor, slopLint } from "@kiln/quality";
 import { contentHash } from "@kiln/tools";
+import { withGeneratedTokens } from "./brand-tokens.js";
 import { assembleContext, appendMemo } from "./context.js";
 import { memoWithAppliedHumanDirectives } from "./directives.js";
 import { proseSegments } from "./prose.js";
@@ -136,10 +137,9 @@ async function generateArtifact(
     invocation.startedAt,
     generated.response,
   );
-  return {
-    run: streamingRun,
-    output: generated.data,
-  };
+  return type === "brand_system"
+    ? withGeneratedTokens(deps, streamingRun, { agentId: agent.id, taskId, output: generated.data, messages: planned.messages })
+    : { run: streamingRun, output: generated.data };
 }
 
 function lintArtifact(type: ArtifactType, output: unknown, cycle: number) {

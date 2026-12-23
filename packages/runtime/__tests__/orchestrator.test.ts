@@ -1,4 +1,5 @@
 import {
+  BrandSystem,
   QualityGateFailed,
   QualityReport,
   SlopLintFailed,
@@ -144,6 +145,12 @@ describe("playbook orchestration", () => {
     expect(quality.results).toHaveLength(physicalShopify.qualityGates.length);
     expect(test.events.some((event) => event.type === "quality.evaluated" && event.passed)).toBe(true);
     expect(test.events.at(-1)?.type).toBe("run.succeeded");
+
+    // Colours the model invented would pass the schema. Only the generator checks contrast and hue.
+    const { tokens } = BrandSystem.parse(completed.artifacts["brand_system"]);
+    expect(tokens.palette.ramps.map(({ name }) => name)).toEqual(expect.arrayContaining(["brand", "neutral"]));
+    expect(tokens.palette.contrastChecks.every(({ passes }) => passes)).toBe(true);
+    expect(test.events.some((event) => event.type === "tool.called" && event.toolId === "tokens.generate")).toBe(true);
   });
 
   it("resumes after a completed phase without rerunning its model tasks", async () => {
