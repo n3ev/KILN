@@ -6,12 +6,19 @@
  * ends up rendered three different ways on one screen.
  */
 
-export function formatMicros(micros: number, currency = "GBP", locale = "en-GB"): string {
+export function formatMicros(micros: number, currency = "USD", locale = "en-US"): string {
   return new Intl.NumberFormat(locale, {
     style: "currency",
     currency,
-    maximumFractionDigits: Math.abs(micros) < 1_000_000 ? 2 : 0,
+    // Cents matter on a $3.40 run and are noise on a $6,300 month.
+    minimumFractionDigits: Math.abs(micros) < 100_000_000 ? 2 : 0,
+    maximumFractionDigits: Math.abs(micros) < 100_000_000 ? 2 : 0,
   }).format(micros / 1_000_000);
+}
+
+/** Whole-unit money for headline prices and axis ticks. */
+export function formatMicrosShort(micros: number, currency = "USD", locale = "en-US"): string {
+  return new Intl.NumberFormat(locale, { style: "currency", currency, maximumFractionDigits: 0 }).format(micros / 1_000_000);
 }
 
 export function formatCents(cents: number, currency = "USD", locale = "en-US"): string {

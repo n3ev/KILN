@@ -21,8 +21,7 @@ export function Button({ variant = "secondary", size = "md", asChild, className,
   return (
     <Comp
       className={cn(
-        "k-btn inline-flex items-center justify-center gap-2 font-medium whitespace-nowrap",
-        "border transition-colors disabled:opacity-45 disabled:pointer-events-none",
+        "k-btn",
         size === "sm" ? "k-btn-sm" : "k-btn-md",
         variant === "primary" && "k-btn-primary",
         variant === "secondary" && "k-btn-secondary",
@@ -46,7 +45,7 @@ export function Panel({ className, children, ...props }: ComponentPropsWithoutRe
 export function PanelHeader({ title, meta, action }: { title: ReactNode; meta?: ReactNode; action?: ReactNode }) {
   return (
     <header className="k-panel-header">
-      <div className="min-w-0">
+      <div className="k-panel-heading">
         <h2 className="k-panel-title">{title}</h2>
         {meta ? <p className="k-panel-meta">{meta}</p> : null}
       </div>
@@ -91,11 +90,12 @@ export function Stat({
   );
 }
 
-export function Empty({ title, body }: { title: string; body: string }) {
+export function Empty({ title, body, action }: { title: string; body: string; action?: ReactNode }) {
   return (
     <div className="k-empty">
       <p className="k-empty-title">{title}</p>
       <p className="k-empty-body">{body}</p>
+      {action ? <div className="k-empty-action">{action}</div> : null}
     </div>
   );
 }
