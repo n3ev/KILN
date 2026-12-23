@@ -1,3 +1,5 @@
+import { generateKeyPairSync } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import { completedVentures, intakeFixture } from "./fixtures";
 
@@ -58,6 +60,15 @@ interface TheatreSnapshot {
   artifacts: string[];
 }
 
+/** A click that lands before hydration does nothing, so ask again until the tab says it is selected. */
+async function selectTab(page: Page, name: string | RegExp): Promise<void> {
+  const tab = page.getByRole("tab", { name });
+  await expect(async () => {
+    await tab.click();
+    await expect(tab).toHaveAttribute("aria-selected", "true", { timeout: 500 });
+  }).toPass();
+}
+
 /** Everything the theatre derives from the event log, in render order. */
 async function theatreSnapshot(page: Page): Promise<TheatreSnapshot> {
   return {
@@ -73,6 +84,55 @@ test("marketing is concrete and routes into the product", async ({ page }) => {
   await expect(page.getByRole("heading", { level: 1 })).toContainText("KILN builds and runs it");
   await expect(page.getByRole("link", { name: "Start a build" })).toHaveAttribute("href", "/intake");
   await expect(page.getByText("What it will not do")).toBeVisible();
+
+  // Nothing here may pass for a customer.
+  await expect(page.getByText(/is a demonstration, not a customer/)).toBeVisible();
+  await selectTab(page, /A draft, sent back/);
+  await expect(page.getByRole("tabpanel")).toContainText("Commercial sharpness 2 of 5");
+  await page.keyboard.press("ArrowDown");
+  await expect(page.getByRole("tab", { name: /A range with margins/ })).toBeFocused();
+  await expect(page.getByRole("tabpanel")).toContainText("Ledge holder");
+});
+
+test("the artifact library filters, opens a document and shows what changed between versions", async ({ page }) => {
+  await page.goto("/artifacts");
+  await page.getByLabel("Venture", { exact: true }).selectOption({ label: "Ember & Ash" });
+  await page.getByLabel("Kind", { exact: true }).selectOption("product_catalogue");
+  await page.getByRole("button", { name: "Filter" }).click();
+  await page.getByRole("link", { name: /Product catalogue/ }).click();
+
+  await expect(page.getByRole("heading", { level: 1, name: "Product catalogue" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Ledge holder" })).toBeVisible();
+  await selectTab(page, "Changes (1)");
+  await expect(page.getByRole("tabpanel")).toContainText("whichever product has the best photography");
+  await expect(page.getByRole("tabpanel")).toContainText("Lead with the Ledge");
+
+  await page.getByRole("link", { name: /Version 1/ }).click();
+  await expect(page.getByText("Superseded", { exact: true })).toBeVisible();
+  expect((await page.goto("/artifacts/00000000-0000-4000-8000-000000000000"))?.status()).toBe(404);
+});
+
+test("a lapsed connection is stated on the dashboard and in the console", async ({ page }) => {
+  await page.goto("/ventures");
+  await page.getByRole("main").getByRole("link", { name: "Cogwright", exact: true }).click();
+  await expect(page.getByText("Analytics needs reconnecting.")).toBeVisible();
+  await expect(page.getByText("No reading").first()).toBeVisible();
+  await page.goto("/console");
+  await expect(page.getByRole("heading", { name: "Connections needing attention" })).toBeVisible();
+  await expect(page.locator(".k-row").filter({ hasText: "Cogwright, Analytics" })).toContainText("expired");
+  await expect(page.locator(".k-console-table")).toContainText("Ember & Ash");
+});
+
+test("the workshop fits a phone and keeps the chosen theme", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (const path of ["/", "/ventures", "/artifacts", "/console", "/runs", "/intake"]) {
+    await page.goto(path);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth), path).toBeLessThanOrEqual(390);
+  }
+  await page.getByRole("button", { name: "Menu" }).click();
+  await page.getByRole("button", { name: /light/i }).click();
+  await page.reload();
+  expect(await page.evaluate(() => document.documentElement.dataset["theme"])).toBe("light");
 });
 
 test("a new production customer signs up and establishes a tenant session", async ({ page }) => {
@@ -119,7 +179,16 @@ test("the intake-created run advances through the worker and makes that venture 
   await page.goto(ventureHref as string);
   await expect(page.getByRole("heading", { name: ventureName })).toBeVisible();
   await expect(page.getByText("live", { exact: true })).toBeVisible();
-  await expect(page.getByText("Revenue yesterday")).toBeVisible();
+  // It launched seconds ago in the sandbox, so it has sold nothing. The page
+  // has to say that rather than show a revenue figure.
+  await expect(page.getByText("No trading data yet")).toBeVisible();
+  await expect(page.getByText("Revenue yesterday")).toHaveCount(0);
+
+  // The simulated store's address is invented and may belong to a stranger.
+  await page.getByRole("link", { name: "See its artifacts" }).click();
+  await page.getByRole("link", { name: /Storefront build/ }).click();
+  await expect(page.getByText(/This store was simulated/)).toBeVisible();
+  await expect(page.locator("iframe")).toHaveCount(0);
 });
 
 test("reloading mid-run reconstructs identical state from the event log", async ({ page }) => {
@@ -144,15 +213,17 @@ test("reloading mid-run reconstructs identical state from the event log", async 
   const after = await theatreSnapshot(page);
 
   // The log is append-only, so everything that had settled when the snapshot
-  // was taken must come back byte-identical at the same position. Three kinds
+  // was taken must come back byte-identical at the same position. Four kinds
   // of card are excluded because they were still in flight, which the markup
   // states rather than leaves to guesswork: the final card may still be
   // receiving tokens, a tool card reads "Running" until its outcome event
-  // lands, and an artifact card reads "loading" until its fetch resolves.
+  // lands, an agent card reads "is working" or "is thinking" until its
+  // completion event lands, and an artifact card reads "loading" until its
+  // fetch resolves.
   const settled = before.events
     .map((text, index) => ({ text, index }))
     .slice(0, -1)
-    .filter(({ text }) => !text.includes("Running") && !text.includes("loading"));
+    .filter(({ text }) => !/Running|loading|is working|is thinking/.test(text));
   expect(settled.length).toBeGreaterThan(5);
   expect(settled.map(({ index }) => after.events[index])).toEqual(settled.map(({ text }) => text));
 
@@ -235,6 +306,9 @@ test("design gallery renders the primitive visual baseline", async ({ page }) =>
   await page.goto("/console/design");
   await expect(page.getByRole("heading", { name: "Design gallery" })).toBeVisible();
   await expect(page.getByText("Actions and states")).toBeVisible();
+  // Taking the screenshot hides carets with inline styles. Before hydration
+  // that is a server/client mismatch, and React's error lands in the baseline.
+  await page.waitForLoadState("networkidle");
   await expect(page).toHaveScreenshot("design-gallery.png", { fullPage: true });
 });
 
@@ -256,9 +330,30 @@ for (const venture of completedVentures) {
   });
 }
 
-test("continuous export and an actionable handover start complete the customer journey", async ({ page }) => {
-  test.fixme(true, "The current UI has neither a customer export action nor an actionable handover start; /handover is informational only.");
+test("the customer exports their data and starts an encrypted handover", async ({ page }) => {
+  await page.goto("/settings/data");
+  const downloading = page.waitForEvent("download");
+  await page.getByRole("link", { name: "Download export" }).click();
+  const file = await downloading;
+  expect(file.suggestedFilename()).toMatch(/^kiln-account-.*\.json$/);
+  const exported = readFileSync(await file.path(), "utf8");
+  expect(exported).toContain("Ember & Ash");
+  expect(Object.keys(JSON.parse(exported) as object).length).toBeGreaterThan(1);
+
   await page.goto("/handover");
+  const { publicKey } = generateKeyPairSync("x25519");
+  await expect(async () => {
+    await page.getByLabel(/public key/i).fill(publicKey.export({ type: "spki", format: "pem" }).toString());
+    await expect(page.getByRole("button", { name: "Register public key" })).toBeEnabled({ timeout: 500 });
+  }).toPass();
+  await page.getByRole("button", { name: "Register public key" }).click();
+  await expect(page.getByText(/Public key registered/)).toBeVisible();
+
+  const venture = page.locator(".k-panel").filter({ has: page.getByRole("heading", { name: "Ember & Ash" }) });
+  await venture.getByRole("button", { name: "Start handover" }).click();
+  await expect(venture.getByText(/Packet assembled and encrypted/)).toBeVisible();
+  await page.reload();
+  await expect(venture.getByText(/Latest encrypted packet/)).toBeVisible();
 });
 
 test("card decline enters grace, pauses after seven days, and recovers after payment", async ({ page }) => {

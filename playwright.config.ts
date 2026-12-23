@@ -24,6 +24,9 @@ function sharedDatabaseAvailable(): boolean {
 
 if (sharedDatabaseAvailable()) process.env["KILN_E2E_WORKER"] = "1";
 
+/** For machines that ship a Chromium but not the build this Playwright version would download. */
+const executablePath = process.env["KILN_CHROMIUM_PATH"];
+
 export default defineConfig({
   testDir: "./tests/e2e",
   fullyParallel: false,
@@ -41,7 +44,7 @@ export default defineConfig({
     reducedMotion: "reduce",
     viewport: { width: 1280, height: 900 },
   },
-  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
+  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"], ...(executablePath ? { launchOptions: { executablePath } } : {}) } }],
   // Brings up the database, the worker, and the web app — see
   // scripts/e2e-server.sh. The worker is what lets a run created from intake
   // advance at all, which is what the two previously-fixme'd specs need.
