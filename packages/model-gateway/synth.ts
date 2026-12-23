@@ -124,6 +124,14 @@ function synthesizeString(schema: z.ZodTypeAny, ctx: Ctx): string {
   return synthString(hint);
 }
 
+/** Two independent draws can put the end of a period before its start, which is valid by schema and nonsense to read. */
+function orderPeriod(value: Record<string, unknown>): Record<string, unknown> {
+  const { from, to } = value;
+  if (typeof from !== "string" || typeof to !== "string") return value;
+  if (Number.isNaN(Date.parse(from)) || Number.isNaN(Date.parse(to)) || from <= to) return value;
+  return { ...value, from: to, to: from };
+}
+
 /**
  * Handles the handful of regex shapes KILN's own contracts actually use
  * (kebab-case slugs, country codes, locales). A general regex solver is not
@@ -220,6 +228,8 @@ export function synthesizeValue(schema: z.ZodTypeAny, ctx: Ctx): unknown {
       if (["passed", "footerLinked", "satisfied", "testModeVerified", "complete"].includes(key)) {
         return true;
       }
+      // Nothing a mock describes exists, so it may never say a build is live.
+      if (key === "sandbox") return true;
       return ctx.rng.bool(0.7);
     }
     case "ZodDate":
@@ -297,7 +307,7 @@ export function synthesizeValue(schema: z.ZodTypeAny, ctx: Ctx): unknown {
         const generated = synthesizeValue(value, child(ctx, key));
         if (generated !== undefined) out[key] = generated;
       }
-      return out;
+      return orderPeriod(out);
     }
 
     case "ZodRecord": {
