@@ -1,10 +1,11 @@
 import type { AnyAgent } from "@kiln/agents";
+import { missingScopes } from "@kiln/contracts";
 import type { ChatMessage } from "@kiln/model-gateway";
 import type { PhaseDef } from "@kiln/playbooks";
 import { buildRegistry } from "@kiln/tools";
 import { beginModelInvocation, finishModelInvocation } from "./model-tracking.js";
 import type { OrchestratorDeps, RunContextState } from "./runtime-types.js";
-import { emitTracked, stableRuntimeId } from "./tracking.js";
+import { RunHalted, emitTracked, stableRuntimeId } from "./tracking.js";
 
 function errorRecord(error: unknown): Record<string, unknown> {
   return error instanceof Error
@@ -44,6 +45,18 @@ function scanUntrusted(value: unknown, depth = 0): UntrustedSignal {
   );
 }
 
+/**
+ * Serialises a tool result for the model.
+ *
+ * Fractions are cut to six places. The gateway masks any run of 13 to 19 digits
+ * as a possible card number, and a full-precision float is one: unrounded, a
+ * palette reaches the model with its colours masked and its JSON broken.
+ */
+export function toModelContent(output: unknown): string {
+  return JSON.stringify(output, (_key, value: unknown) =>
+    typeof value === "number" && !Number.isInteger(value) ? Math.round(value * 1e6) / 1e6 : value);
+}
+
 export interface ToolLoopInput {
   readonly agent: AnyAgent;
   readonly phase: PhaseDef;
@@ -76,8 +89,15 @@ export async function runToolLoop(
   ];
   if (input.agent.tools.length === 0 || input.agent.maxSteps <= 1) return { run: initial, messages };
 
+  // One agent serves every archetype, so its allowlist is wider than any single
+  // run's grants. Offer only what the pipeline would accept: a refused call
+  // costs a step and teaches the model nothing.
   const registry = buildRegistry();
-  const toolSchemas = registry.toModelSchemas(input.agent.tools);
+  const { grantedScopes } = deps.toolContext(input.agent.id, input.taskId);
+  const toolSchemas = registry.toModelSchemas(
+    input.agent.tools.filter((id) => missingScopes(grantedScopes, registry.require(id).scopes).length === 0),
+  );
+  if (toolSchemas.length === 0) return { run: initial, messages };
   let run = initial;
   let untrustedFromPriorStep = false;
 
@@ -167,8 +187,9 @@ export async function runToolLoop(
           { type: "tool.succeeded", toolCallId, latencyMs: Math.max(0, Math.round(performance.now() - startedAt)), costMicros: 0 },
           "tool",
         );
-        messages.push({ role: "tool", name: call.name, toolCallId, content: JSON.stringify(output) });
+        messages.push({ role: "tool", name: call.name, toolCallId, content: toModelContent(output) });
       } catch (error) {
+        if (error instanceof RunHalted) throw error;
         run = await emitTracked(deps, run, { type: "tool.failed", toolCallId, error: errorRecord(error) }, "tool");
         messages.push({
           role: "tool",

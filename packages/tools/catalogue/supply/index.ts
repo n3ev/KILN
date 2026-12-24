@@ -213,7 +213,7 @@ export const sampleOrder = defineTool({
     const rng = seedFor(ctx, "sample.order", input.sku);
     return {
       orderId: fakeId(rng, "so"),
-      trackingUrl: `https://tracking.example-carrier.co/${fakeId(rng, "trk", 10)}`,
+      trackingUrl: `https://tracking.example-carrier.example/${fakeId(rng, "trk", 10)}`,
       estimatedArrival: isoFor(ctx, `sample.order:${input.sku}`, rng.int(4, 18)),
       paidMicros: units(rng.int(8, 60)),
     };

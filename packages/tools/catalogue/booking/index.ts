@@ -25,7 +25,7 @@ export const bookingProvision = defineTool({
   async simulate(input, ctx) {
     const rng = seedFor(ctx, "booking.provision", input.businessName);
     const handle = slugify(input.businessName);
-    return { accountId: fakeId(rng, "cal"), bookingUrl: `https://cal.simulated.co/${handle}`, provider: input.provider };
+    return { accountId: fakeId(rng, "cal"), bookingUrl: `https://cal.simulated.example/${handle}`, provider: input.provider };
   },
 });
 
@@ -130,7 +130,7 @@ export const quoteRequestConfigure = defineTool({
   async simulate(input, ctx) {
     const rng = seedFor(ctx, "quoteRequest", input.routeToEmail);
     const id = fakeId(rng, "form");
-    return { formId: id, fieldCount: input.fields.length, embedUrl: `https://forms.simulated.co/${slugify(id)}` };
+    return { formId: id, fieldCount: input.fields.length, embedUrl: `https://forms.simulated.example/${slugify(id)}` };
   },
 });
 

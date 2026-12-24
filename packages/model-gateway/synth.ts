@@ -97,7 +97,7 @@ function synthesizeString(schema: z.ZodTypeAny, ctx: Ctx): string {
     case "email":
       return `hello@${ctx.rng.pick(["kilnworks", "emberstudio", "quarrygoods"])}.co`;
     case "url":
-      return `https://${ctx.rng.pick(["example-supplier", "trade-directory"])}.co/${ctx.rng.int(100, 999)}`;
+      return `https://${ctx.rng.pick(["example-supplier", "trade-directory"])}.example/${ctx.rng.int(100, 999)}`;
     case "startsWith": {
       const prefix = checks.startsWith ?? "/";
       return `${prefix}${ctx.rng.pick(["shop", "about", "contact", "faq"])}`;
@@ -360,7 +360,13 @@ export function synthesizeValue(schema: z.ZodTypeAny, ctx: Ctx): unknown {
  * jittered seed when a refinement rejects the first attempt. Throws rather than
  * returning something invalid.
  */
-export function synthesize<T extends z.ZodTypeAny>(schema: T, seed: string, attempts = 6): z.infer<T> {
+export function synthesize<T extends z.ZodTypeAny>(
+  schema: T,
+  seed: string,
+  attempts = 6,
+  /** Applied before validation, so whatever it adds is still checked. */
+  refine: (candidate: unknown) => unknown = (candidate) => candidate,
+): z.infer<T> {
   let lastIssue = "unknown";
 
   for (let attempt = 0; attempt < attempts; attempt++) {
@@ -370,7 +376,7 @@ export function synthesize<T extends z.ZodTypeAny>(schema: T, seed: string, atte
       depth: 0,
       rng: createRng(`${seed}#${attempt}`),
     };
-    const candidate = synthesizeValue(schema, ctx);
+    const candidate = refine(synthesizeValue(schema, ctx));
     const parsed = schema.safeParse(candidate);
     if (parsed.success) return parsed.data as z.infer<T>;
 

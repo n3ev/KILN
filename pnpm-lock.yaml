@@ -69,16 +69,10 @@ importers:
 
   apps/web:
     dependencies:
+      '@electric-sql/pglite':
+        specifier: 0.5.4
+        version: 0.5.4
       '@fontsource-variable/archivo':
-        specifier: 5.3.1
-        version: 5.3.1
-      '@fontsource-variable/inter-tight':
-        specifier: 5.3.1
-        version: 5.3.1
-      '@fontsource-variable/jetbrains-mono':
-        specifier: 5.3.1
-        version: 5.3.1
-      '@fontsource-variable/newsreader':
         specifier: 5.3.1
         version: 5.3.1
       '@fontsource/alegreya':
@@ -683,6 +677,9 @@ importers:
       '@kiln/contracts':
         specifier: workspace:*
         version: link:../contracts
+      '@kiln/design-engine':
+        specifier: workspace:*
+        version: link:../design-engine
       zod:
         specifier: 3.25.76
         version: 3.25.76
@@ -782,6 +779,15 @@ importers:
 
   packages/ui:
     dependencies:
+      '@fontsource-variable/inter-tight':
+        specifier: 5.3.1
+        version: 5.3.1
+      '@fontsource-variable/jetbrains-mono':
+        specifier: 5.3.1
+        version: 5.3.1
+      '@fontsource-variable/newsreader':
+        specifier: 5.3.1
+        version: 5.3.1
       '@kiln/contracts':
         specifier: workspace:*
         version: link:../contracts

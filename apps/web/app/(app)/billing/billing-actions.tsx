@@ -54,3 +54,25 @@ export function PortalButton() {
   return <Button size="sm" disabled={busy} onClick={() => void open()}>{busy ? "Opening…" : "Manage billing"}</Button>;
 }
 
+
+export function TopUpButton({ credits, priceCents }: { credits: number; priceCents: number }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  async function open(): Promise<void> {
+    setBusy(true);
+    setError("");
+    const response = await fetch("/api/billing/top-up", { method: "POST" });
+    const result = await response.json() as { url?: string; error?: string };
+    if (response.ok && result.url) return window.location.assign(result.url);
+    setError(result.error ?? "Top-up could not be created");
+    setBusy(false);
+  }
+  return (
+    <span style={{ display: "grid", gap: "var(--k-space-2)", justifyItems: "end" }}>
+      <Button size="sm" disabled={busy} onClick={() => void open()}>
+        {busy ? "Opening…" : `Add ${credits.toLocaleString("en-GB")} credits · $${(priceCents / 100).toFixed(2)}`}
+      </Button>
+      {error ? <span className="k-decision-stop">{error}</span> : null}
+    </span>
+  );
+}

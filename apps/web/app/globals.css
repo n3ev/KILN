@@ -1,7 +1,5 @@
 @import "tailwindcss";
-@import "@fontsource-variable/inter-tight/wght.css";
-@import "@fontsource-variable/newsreader/wght.css";
-@import "@fontsource-variable/jetbrains-mono/wght.css";
+@import "@kiln/ui/fonts.css";
 @import "@kiln/ui/tokens.css";
 @import "./styles/shell.css";
 @import "./styles/venture.css";
@@ -10,6 +8,13 @@
 @import "./styles/library.css";
 @import "./styles/theatre.css";
 @import "./styles/marketing.css";
+
+/*
+ * Tailwind only scans this app by default. The primitives live in a workspace
+ * package reached through node_modules, which it ignores, so utilities used
+ * only there were never generated.
+ */
+@source "../../../packages/ui";
 
 /*
  * Component classes live here rather than as long Tailwind strings in JSX.

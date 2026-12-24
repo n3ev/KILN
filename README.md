@@ -44,7 +44,14 @@ runs an embedded Postgres. The Run Theatre streams a complete build.
 | `packages/vault` | Envelope encryption, scoped credential leases |
 | `packages/mirror` | Metric ingestion and normalisation |
 
+## The build spec
+
+Comments that cite `CLAUDE.md §N` refer to the original build prompt, kept in
+`CLAUDE.md` at the root.
+
 ## The rules that matter
+
+Read `docs/BRAND.md` before changing the interface: KILN should look and feel like a kiln.
 
 Read `docs/agent-authoring.md` before adding an agent, and the quality package's
 slop-lint rules before writing anything that generates customer-facing

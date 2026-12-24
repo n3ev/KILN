@@ -2,8 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { Badge, Button, Field, Panel, PanelHeader, Textarea } from "@kiln/ui";
-import { formatInstant } from "@kiln/ui/format";
+import { Badge, Button, Field, Panel, PanelHeader, Textarea, formatDateTime } from "@kiln/ui";
 import { providerName } from "../../../lib/labels";
 import type { HandoverSummary } from "../../../lib/handover";
 
@@ -88,7 +87,7 @@ export function HandoverClient({ summary }: { summary: HandoverSummary }) {
           {ready ? <p className="k-panel-meta">A new key applies to packets made from now on. Keep the old private key until those are replaced.</p> : null}
         </details>
         {keyMessage ? <p role={keyState === "error" ? "alert" : "status"} className={keyState === "error" ? "k-decision-stop" : "k-decision-ok"}>{keyMessage}</p> : null}
-        {summary.key.registeredAt ? <p className="k-panel-meta">Registered {formatInstant(summary.key.registeredAt)}. Fingerprint <code>{summary.key.fingerprint?.slice(0, 16)}</code></p> : null}
+        {summary.key.registeredAt ? <p className="k-panel-meta">Registered {formatDateTime(summary.key.registeredAt)}. Fingerprint <code>{summary.key.fingerprint?.slice(0, 16)}</code></p> : null}
       </section>
 
       {summary.ventures.map((venture) => {
@@ -120,7 +119,14 @@ export function HandoverClient({ summary }: { summary: HandoverSummary }) {
             {venture.latestPacket || message ? (
               <div className="k-handover-status">
                 {message ? <p role="status" className={message.includes("could not") ? "k-decision-stop" : "k-decision-ok"}>{message}</p> : null}
-                {venture.latestPacket ? <p className="k-panel-meta">Latest encrypted packet: {venture.latestPacket.status}, {formatInstant(venture.latestPacket.createdAt)}.</p> : null}
+                {venture.latestPacket ? <p className="k-panel-meta">Latest encrypted packet: {venture.latestPacket.status}, {formatDateTime(venture.latestPacket.createdAt)}.</p> : null}
+                {venture.latestPacket ? (
+                  <div className="k-handover-packet">
+                    <Button asChild size="sm"><a href={`/api/handover/packets/${venture.latestPacket.id}`} download>Download packet</a></Button>
+                    <p>To open it, download <a className="k-text-link" href="/kiln-decrypt.mjs" download>kiln-decrypt.mjs</a> into the same folder as your private key and run this. It needs only Node 18.</p>
+                    <pre>{`node kiln-decrypt.mjs kiln-handover-${venture.latestPacket.id}.json kiln-break-glass-private.pem > venture.json`}</pre>
+                  </div>
+                ) : null}
               </div>
             ) : null}
           </Panel>

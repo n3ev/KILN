@@ -13,6 +13,11 @@ export const accounts = pgTable(
     autonomyDefault: autonomyLevel("autonomy_default").notNull().default("guided"),
     stripeCustomerId: text("stripe_customer_id"),
     budgetWeeklyCents: integer("budget_weekly_cents").notNull().default(0),
+    /** First failure of the unpaid invoice; the grace period counts from here. */
+    paymentFailedAt: timestamp("payment_failed_at", { withTimezone: true }),
+    /** Set only when billing suspended the account, so paying can lift it. */
+    billingPausedAt: timestamp("billing_paused_at", { withTimezone: true }),
+    retentionNoticeAt: timestamp("retention_notice_at", { withTimezone: true }),
     /** Live publish tools fail closed until the paying account is verified. */
     kycStatus: kycStatus("kyc_status").notNull().default("unverified"),
     kycVerifiedAt: timestamp("kyc_verified_at", { withTimezone: true }),
@@ -79,6 +84,48 @@ export const mcpTokens = pgTable(
   (t) => [
     uniqueIndex("mcp_tokens_hash_idx").on(t.tokenHash),
     index("mcp_tokens_account_idx").on(t.accountId),
+  ],
+);
+
+/**
+ * Signed-in browsers. The cookie holds a random token and this holds its hash,
+ * so a leaked table cannot be replayed. Service-only: a session is looked up
+ * before any tenant is known.
+ */
+export const webSessions = pgTable(
+  "web_sessions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    tokenHash: text("token_hash").notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex("web_sessions_token_hash_idx").on(t.tokenHash),
+    index("web_sessions_user_idx").on(t.userId),
+  ],
+);
+
+/**
+ * Counts sign-in attempts so codes cannot be guessed or used to flood an
+ * inbox. There is no account yet at this point, so audit_log cannot do it.
+ */
+export const authAttempts = pgTable(
+  "auth_attempts",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    kind: text("kind").notNull(),
+    /** sha256 of the address: people who never sign up leave no email behind. */
+    emailHash: text("email_hash").notNull(),
+    ip: text("ip").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("auth_attempts_email_idx").on(t.kind, t.emailHash, t.createdAt),
+    index("auth_attempts_ip_idx").on(t.kind, t.ip, t.createdAt),
   ],
 );
 

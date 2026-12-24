@@ -1,7 +1,10 @@
 import { config } from "@kiln/config";
 import { getDb, rowsOf, withAccount, type Database } from "@kiln/db";
 import { sql } from "drizzle-orm";
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
 import { z } from "zod";
+import { findSession, SESSION_COOKIE } from "./auth/sessions";
 
 const OfflineIdentity = z.object({
   id: z.string().uuid(),
@@ -17,7 +20,7 @@ export interface AppSession {
   readonly email: string;
   readonly name: string;
   readonly role: "owner" | "member" | "admin";
-  readonly mode: "offline";
+  readonly mode: "offline" | "supabase";
 }
 
 export class SessionAccessError extends Error {
@@ -66,26 +69,46 @@ async function loadOfflineSession(): Promise<AppSession> {
 }
 
 /**
- * Prompt 1's zero-key session bridge.
+ * Who is calling, or undefined when nobody is signed in.
  *
- * Offline/sandbox mode authenticates as the unique seeded demo user. It never
- * silently becomes a production bypass: disabling sandbox mode closes this
- * bridge until the Supabase session adapter is configured in the later prompt.
+ * With Supabase configured this reads KILN's session cookie. Without it, a
+ * sandbox or embedded process acts as the seeded demo user. A production
+ * process with neither refuses to serve anyone.
  */
-export async function requireSession(): Promise<AppSession> {
+export async function currentSession(): Promise<AppSession | undefined> {
   const environment = config();
+  if (environment.supabaseAuth) {
+    const token = (await cookies()).get(SESSION_COOKIE)?.value;
+    const user = token ? await findSession(token) : undefined;
+    return user && {
+      userId: user.id,
+      accountId: user.account_id,
+      email: user.email,
+      name: user.name ?? user.email,
+      role: user.role,
+      mode: "supabase",
+    };
+  }
   if (!environment.sandbox && !environment.embeddedDatabase) {
-    throw new Error("No authenticated Supabase session was supplied.");
+    throw new Error("Sign-in is not configured. Set SUPABASE_URL and SUPABASE_ANON_KEY.");
   }
   offlineSession ??= loadOfflineSession();
   return offlineSession;
 }
 
+/** For pages. API routes are wrapped in `signedIn`, which answers 401 first. */
+export async function requireSession(): Promise<AppSession> {
+  return (await currentSession()) ?? redirect("/login");
+}
+
+/** The seeded owner is the local operator; a real customer never is. */
+export function isOperator(session: AppSession): boolean {
+  return session.role === "admin" || (session.mode === "offline" && session.role === "owner");
+}
+
 export async function requireOperatorSession(): Promise<AppSession> {
   const session = await requireSession();
-  // The seeded owner is the local operator; ordinary members never inherit
-  // console access merely because the process is running offline.
-  if (session.role !== "owner" && session.role !== "admin") {
+  if (!isOperator(session)) {
     throw new SessionAccessError("operator_required", "Operator access required.");
   }
   return session;

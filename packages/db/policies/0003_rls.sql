@@ -209,6 +209,16 @@ DROP POLICY IF EXISTS job_queue_service_only ON job_queue;
 CREATE POLICY job_queue_service_only ON job_queue
   USING (kiln.is_service_role()) WITH CHECK (kiln.is_service_role());
 
+ALTER TABLE web_sessions ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS web_sessions_service_only ON web_sessions;
+CREATE POLICY web_sessions_service_only ON web_sessions
+  USING (kiln.is_service_role()) WITH CHECK (kiln.is_service_role());
+
+ALTER TABLE auth_attempts ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS auth_attempts_service_only ON auth_attempts;
+CREATE POLICY auth_attempts_service_only ON auth_attempts
+  USING (kiln.is_service_role()) WITH CHECK (kiln.is_service_role());
+
 ALTER TABLE event_waiters ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS event_waiters_service_only ON event_waiters;
 CREATE POLICY event_waiters_service_only ON event_waiters

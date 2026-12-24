@@ -1,0 +1,9 @@
+/*
+ * Self-hosted, all OFL-1.1. tokens.css names these families; without the files
+ * every visitor silently gets whatever their operating system substitutes, and
+ * the visual baselines only ever match the machine that recorded them.
+ */
+@import "@fontsource-variable/inter-tight/index.css";
+@import "@fontsource-variable/newsreader/index.css";
+@import "@fontsource-variable/newsreader/wght-italic.css";
+@import "@fontsource-variable/jetbrains-mono/index.css";

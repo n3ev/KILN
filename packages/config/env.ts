@@ -171,6 +171,8 @@ export interface KilnConfig extends Omit<Env, "MODEL_TIER_MAP"> {
   readonly embeddedDatabase: boolean;
   /** Resolved sandbox decision: explicit env wins, else on unless production. */
   readonly sandbox: boolean;
+  /** Set when Supabase Auth is configured; otherwise the offline demo user. */
+  readonly supabaseAuth: { readonly url: string; readonly anonKey: string } | undefined;
   /** Providers that actually have a usable credential, in fallback order. */
   readonly availableProviders: readonly ProviderId[];
 }
@@ -202,8 +204,14 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): KilnConfig 
   // The chain always terminates at mock so a run degrades instead of dying.
   const availableProviders: ProviderId[] = available.includes("mock") ? available : [...available, "mock"];
 
+  const supabaseUrl = env.SUPABASE_URL ?? env.NEXT_PUBLIC_SUPABASE_URL;
+  const supabaseAnonKey = env.SUPABASE_ANON_KEY ?? env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+
   return {
     ...env,
+    supabaseAuth: supabaseUrl && supabaseAnonKey
+      ? { url: supabaseUrl.replace(/\/+$/, ""), anonKey: supabaseAnonKey }
+      : undefined,
     MODEL_TIER_MAP: env.MODEL_TIER_MAP ?? {},
     embeddedDatabase: !env.DATABASE_URL,
     sandbox: (() => {

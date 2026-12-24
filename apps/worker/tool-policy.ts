@@ -1,7 +1,6 @@
 import { createHash } from "node:crypto";
 import { requireAgent } from "@kiln/agents";
 import {
-  BudgetExceeded,
   LivePublishBlocked,
   SpendAuthorisation,
   type Autonomy,
@@ -16,14 +15,8 @@ import {
   type ToolContext,
 } from "@kiln/tools";
 import { sql } from "drizzle-orm";
+import type { RunLedger } from "./run-ledger.js";
 import type { PostgresRunStore } from "./run-store.js";
-
-type BudgetCategory = "image" | "tool" | "external";
-
-interface Reservation {
-  readonly category: BudgetCategory;
-  readonly micros: number;
-}
 
 interface ToolCallRow {
   id: string;
@@ -60,7 +53,7 @@ interface LivePublishRow {
 
 export interface PostgresToolPolicyOptions {
   readonly runId: string;
-  readonly budgetMicros: number;
+  readonly ledger: RunLedger;
   readonly autonomy: Autonomy;
   readonly store: PostgresRunStore;
   readonly database?: Database;
@@ -96,7 +89,6 @@ function authorisationId(input: unknown): string | undefined {
 export class PostgresToolPolicy {
   readonly #options: PostgresToolPolicyOptions;
   readonly #registry = buildRegistry();
-  readonly #reservations = new Map<string, Reservation>();
 
   constructor(options: PostgresToolPolicyOptions) {
     this.#options = options;
@@ -124,9 +116,9 @@ export class PostgresToolPolicy {
       approvalCoveredByAutonomy: (effect) =>
         this.#options.autonomy === "autonomous" && effect === "publish",
       budget: {
-        reserve: (category, micros, ref) => this.#reserve(category, micros, ref),
-        settle: (ref, actualMicros) => this.#settle(ref, actualMicros),
-        release: (ref) => this.#release(ref),
+        reserve: (category, micros, ref) => this.#options.ledger.reserve(category, micros, ref),
+        settle: (ref, actualMicros) => this.#settle(ref, actualMicros, toolId),
+        release: (ref) => this.#options.ledger.release(ref),
       },
       findAuthorisation: (id) => this.#findAuthorisation(id),
       consumeAuthorisation: (id, toolCallId) => this.#consumeAuthorisation(id, toolCallId),
@@ -234,90 +226,14 @@ export class PostgresToolPolicy {
     return { approved: decision.approved, reason: decision.approved ? undefined : "rejected by operator" };
   }
 
-  async #reserve(category: BudgetCategory, micros: number, ref: string): Promise<void> {
-    if (!Number.isSafeInteger(micros) || micros < 0) throw new Error(`Invalid budget reservation: ${micros}`);
-    if (micros === 0 || this.#reservations.has(ref)) return;
+  async #settle(ref: string, actualMicros: number, toolId: string): Promise<void> {
+    const category = await this.#options.ledger.settle(ref, actualMicros);
+    if (!category || actualMicros === 0) return;
+    await this.#options.ledger.recordCost(category, actualMicros, ref, toolId);
     const db = await this.#db();
-    await asServiceRole(db, async (tx) => {
-      const run = rowsOf<{ id: string }>(await tx.execute(sql`
-        SELECT id FROM runs WHERE id = ${this.#options.runId} FOR UPDATE
-      `))[0];
-      if (!run) throw new Error(`Run ${this.#options.runId} was not found while reserving budget`);
-      const totals = rowsOf<{ reservedMicros: number | string | bigint; spentMicros: number | string | bigint }>(await tx.execute(sql`
-        SELECT COALESCE(sum(reserved_micros), 0) AS "reservedMicros",
-          COALESCE(sum(spent_micros), 0) AS "spentMicros"
-        FROM budget_envelopes WHERE run_id = ${this.#options.runId}
-      `))[0];
-      const remaining = Math.max(
-        0,
-        this.#options.budgetMicros - integer(totals?.spentMicros) - integer(totals?.reservedMicros),
-      );
-      if (micros > remaining) {
-        throw new BudgetExceeded(category, micros, remaining, { runId: this.#options.runId });
-      }
-      await tx.execute(sql`
-        INSERT INTO budget_envelopes
-          (run_id, category, limit_micros, reserved_micros, spent_micros)
-        VALUES (${this.#options.runId}, ${category}, ${this.#options.budgetMicros}, ${micros}, 0)
-        ON CONFLICT (run_id, category) DO UPDATE SET
-          limit_micros = EXCLUDED.limit_micros,
-          reserved_micros = budget_envelopes.reserved_micros + EXCLUDED.reserved_micros
-      `);
-    });
-    this.#reservations.set(ref, { category, micros });
-  }
-
-  async #settle(ref: string, actualMicros: number): Promise<void> {
-    const reservation = this.#reservations.get(ref);
-    if (!reservation) return;
-    if (!Number.isSafeInteger(actualMicros) || actualMicros < 0) throw new Error(`Invalid settled cost: ${actualMicros}`);
-    const db = await this.#db();
-    await asServiceRole(db, async (tx) => {
-      const run = rowsOf<{ id: string }>(await tx.execute(sql`
-        SELECT id FROM runs WHERE id = ${this.#options.runId} FOR UPDATE
-      `))[0];
-      if (!run) throw new Error(`Run ${this.#options.runId} was not found while settling budget`);
-      const totals = rowsOf<{ reservedMicros: number | string | bigint; spentMicros: number | string | bigint }>(await tx.execute(sql`
-        SELECT COALESCE(sum(reserved_micros), 0) AS "reservedMicros",
-          COALESCE(sum(spent_micros), 0) AS "spentMicros"
-        FROM budget_envelopes WHERE run_id = ${this.#options.runId}
-      `))[0];
-      const otherReservations = Math.max(0, integer(totals?.reservedMicros) - reservation.micros);
-      const available = Math.max(
-        0,
-        this.#options.budgetMicros - integer(totals?.spentMicros) - otherReservations,
-      );
-      if (actualMicros > available) {
-        throw new BudgetExceeded(reservation.category, actualMicros, available, {
-          runId: this.#options.runId,
-        });
-      }
-      await tx.execute(sql`
-        UPDATE budget_envelopes SET
-          reserved_micros = greatest(0, reserved_micros - ${reservation.micros}),
-          spent_micros = spent_micros + ${actualMicros}
-        WHERE run_id = ${this.#options.runId} AND category = ${reservation.category}
-      `);
-      await tx.execute(sql`
-        UPDATE runs SET spent_micros = spent_micros + ${actualMicros}
-        WHERE id = ${this.#options.runId}
-      `);
-    });
-    this.#reservations.delete(ref);
-  }
-
-  async #release(ref: string): Promise<void> {
-    const reservation = this.#reservations.get(ref);
-    if (!reservation) return;
-    const db = await this.#db();
-    await asServiceRole(db, async (tx) => {
-      await tx.execute(sql`
-        UPDATE budget_envelopes SET
-          reserved_micros = greatest(0, reserved_micros - ${reservation.micros})
-        WHERE run_id = ${this.#options.runId} AND category = ${reservation.category}
-      `);
-    });
-    this.#reservations.delete(ref);
+    await asServiceRole(db, async (tx) => void await tx.execute(sql`
+      UPDATE runs SET spent_micros = spent_micros + ${actualMicros} WHERE id = ${this.#options.runId}
+    `));
   }
 
   async #findAuthorisation(id: string): Promise<SpendAuthorisationValue | undefined> {

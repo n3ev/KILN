@@ -1,5 +1,4 @@
-import { Badge, Panel, PanelHeader } from "@kiln/ui";
-import { formatInstant } from "@kiln/ui/format";
+import { Badge, Panel, PanelHeader, formatDateTime } from "@kiln/ui";
 import { rowsOf } from "@kiln/db";
 import { sql } from "drizzle-orm";
 import { z } from "zod";
@@ -68,7 +67,7 @@ export default async function Page() {
             </Badge>
           </div>
           {view.kyc_verified_at ? (
-            <p className="k-row k-panel-meta">Verified {formatInstant(new Date(view.kyc_verified_at).toISOString())}</p>
+            <p className="k-row k-panel-meta">Verified {formatDateTime(new Date(view.kyc_verified_at).toISOString())}</p>
           ) : (
             <div className="k-banner k-banner-warning">
               Online identity checks are not connected yet. Until an operator verifies this account by hand,

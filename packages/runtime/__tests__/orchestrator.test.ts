@@ -17,7 +17,7 @@ import { physicalShopify } from "@kiln/playbooks";
 import { buildRegistry, type ToolContext } from "@kiln/tools";
 import { describe, expect, it } from "vitest";
 import type { z } from "zod";
-import { fold } from "../events.js";
+import { apply, fold } from "../events.js";
 import {
   declaredArtifacts,
   runPhase,
@@ -26,6 +26,7 @@ import {
   type QualityEvidence,
   type RunContextState,
 } from "../orchestrator.js";
+import { RunHalted, RunPausedError } from "../tracking.js";
 
 const RUN_ID = "00000000-0000-4000-8000-000000000001";
 const VENTURE_ID = "00000000-0000-4000-8000-000000000002";
@@ -95,7 +96,7 @@ function harness(evidence: QualityEvidence, gateway: ModelGateway = new ModelGat
     agentId: "analyst",
     seed: "runtime-full-run",
     sandbox: true,
-    grantedScopes: [],
+    grantedScopes: physicalShopify.requiredScopes,
     lease: async () => ({ id: "lease", provider: "mock", expiresAt: NOW }),
     http: { fetch: async () => { throw new Error("network is disabled in the runtime test"); } },
     logger: { debug: () => undefined, info: () => undefined, warn: () => undefined },
@@ -151,6 +152,32 @@ describe("playbook orchestration", () => {
     expect(tokens.palette.ramps.map(({ name }) => name)).toEqual(expect.arrayContaining(["brand", "neutral"]));
     expect(tokens.palette.contrastChecks.every(({ passes }) => passes)).toBe(true);
     expect(test.events.some((event) => event.type === "tool.called" && event.toolId === "tokens.generate")).toBe(true);
+  });
+
+  it("stops at the next phase boundary when the run is paused from outside", async () => {
+    const test = harness(passingEvidence());
+    let current = test.initial.state;
+    const deps: OrchestratorDeps = {
+      ...test.deps,
+      emit: async (event, actor) => {
+        current = apply(current, event, NOW);
+        if (event.type === "phase.succeeded") current = apply(current, { type: "run.paused", reason: "test" }, NOW);
+        return test.deps.emit(event, actor);
+      },
+      refreshState: () => current,
+    };
+    await expect(runPlaybook(deps, test.initial, physicalShopify)).rejects.toBeInstanceOf(RunPausedError);
+    expect(test.events.filter((event) => event.type === "phase.started")).toHaveLength(1);
+    expect(test.events.at(-1)?.type).toBe("phase.succeeded");
+  });
+
+  it("stops for an approval a tool is waiting on, without failing or telling the model", async () => {
+    const test = harness(passingEvidence());
+    class Waiting extends RunHalted {}
+    const deps: OrchestratorDeps = { ...test.deps, callTool: async () => { throw new Waiting("waiting on approval"); } };
+    await expect(runPlaybook(deps, test.initial, physicalShopify)).rejects.toBeInstanceOf(Waiting);
+    expect(test.events.at(-1)?.type).toBe("tool.called");
+    expect(test.events.some((event) => /failed/.test(event.type))).toBe(false);
   });
 
   it("resumes after a completed phase without rerunning its model tasks", async () => {

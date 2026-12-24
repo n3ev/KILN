@@ -3,6 +3,7 @@ import { config } from "@kiln/config";
 import { z } from "zod";
 import { requireSession } from "../../../../lib/session";
 import { enforceMutationRateLimit } from "../../../../lib/rate-limit";
+import { signedIn } from "../../../../lib/auth/http";
 
 export const dynamic = "force-dynamic";
 
@@ -11,7 +12,7 @@ const RequestBody = z.object({
   interval: z.enum(["week", "month", "year"]).default("week"),
 });
 
-export async function POST(request: Request): Promise<Response> {
+export const POST = signedIn(async (request: Request) => {
   const limited = await enforceMutationRateLimit(request, "billing.checkout", { accountLimit: 12, ipLimit: 8 });
   if (limited) return limited;
   const session = await requireSession();
@@ -26,6 +27,7 @@ export async function POST(request: Request): Promise<Response> {
       interval: parsed.data.interval,
       successUrl: `${base}/billing?checkout=success`,
       cancelUrl: `${base}/billing?checkout=cancelled`,
+      changedUrl: { now: `${base}/billing?plan=changed`, period_end: `${base}/billing?plan=scheduled` },
     });
     return Response.json(checkout, { status: 201, headers: { "cache-control": "no-store" } });
   } catch (error) {
@@ -34,4 +36,4 @@ export async function POST(request: Request): Promise<Response> {
       { status: 422 },
     );
   }
-}
+}, { whilePaused: true });

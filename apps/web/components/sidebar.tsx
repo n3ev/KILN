@@ -17,7 +17,7 @@ function activeHref(pathname: string, groups: NavGroup[]): string | undefined {
     .sort((a, b) => b.length - a.length)[0];
 }
 
-export function Sidebar({ surface, label, groups, session }: { surface: string; label: string; groups: NavGroup[]; session: { name: string; detail: string } }) {
+export function Sidebar({ surface, label, groups, session, canSignOut = false }: { surface: string; label: string; groups: NavGroup[]; session: { name: string; detail: string }; canSignOut?: boolean }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const current = activeHref(pathname, groups);
@@ -46,7 +46,7 @@ export function Sidebar({ surface, label, groups, session }: { surface: string; 
           ))}
         </nav>
         <div className="k-session">
-          <div><span>{session.name}</span><span className="k-session-meta">{session.detail}</span></div>
+          <div><span>{session.name}</span><span className="k-session-meta">{session.detail}</span>{canSignOut ? <form action="/api/auth/signout" method="post"><button className="k-sign-out" type="submit">Sign out</button></form> : null}</div>
           <ThemeToggle />
         </div>
       </div>

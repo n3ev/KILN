@@ -9,7 +9,7 @@ const sourceRoots = [join(root, "apps"), join(root, "packages")];
 function sourceFiles(directory: string): string[] {
   const files: string[] = [];
   for (const entry of readdirSync(directory, { withFileTypes: true })) {
-    if (["node_modules", "dist", ".next", ".turbo", "coverage"].includes(entry.name)) continue;
+    if (["node_modules", "dist", ".next", ".next-e2e-auth", ".turbo", "coverage"].includes(entry.name)) continue;
     const path = join(directory, entry.name);
     if (entry.isDirectory()) files.push(...sourceFiles(path));
     else if ([".ts", ".tsx"].includes(extname(path)) && !path.endsWith(".d.ts")) files.push(path);

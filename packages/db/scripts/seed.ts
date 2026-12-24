@@ -7,10 +7,10 @@ import {
   type QualityGateId,
   type RunEvent,
 } from "@kiln/contracts";
+import { generateDesignTokens } from "@kiln/design-engine";
 import { synthesize } from "@kiln/model-gateway";
 import { sql } from "drizzle-orm";
 import { asServiceRole, closeDb, getDb, rowsOf, type Database } from "../client.js";
-import { generateDesignTokens } from "@kiln/design-engine";
 import { DEMO_CONTENT, REJECTED_NOTES, REJECTION_SUMMARY, overlayDemoContent } from "../demo/index.js";
 import { applySchema } from "../migrate.js";
 import { PLANS } from "./seed-plans.js";
@@ -49,7 +49,7 @@ const BUILD_BUDGET_MICROS = 6_500_000;
 const ALL_GATES: readonly QualityGateId[] = [
   "product-descriptions", "product-imagery", "no-broken-links", "no-placeholders", "lighthouse",
   "checkout-transacts", "policies-present", "email-authentication", "analytics-purchase-event",
-  "compliance-clear", "positive-contribution-margin",
+  "compliance-clear", "positive-contribution-margin", "brand-tokens-verified",
 ];
 
 const COMPLETED = [
@@ -161,7 +161,7 @@ async function seedIdentity(tx: Database, planId: string): Promise<void> {
   }
   await tx.execute(sql`
     INSERT INTO credit_ledger (account_id, delta_micros, kind, reason, metadata)
-    SELECT ${DEMO_ACCOUNT_ID}, 750000000, 'grant', 'seeded weekly Studio credit grant', '{}'::jsonb
+    SELECT ${DEMO_ACCOUNT_ID}, 750000000, 'grant', 'seeded weekly Studio credit grant', '{"source": "plan"}'::jsonb
     WHERE NOT EXISTS (SELECT 1 FROM credit_ledger WHERE account_id = ${DEMO_ACCOUNT_ID} AND kind = 'grant')
   `);
   await tx.execute(sql`
@@ -177,7 +177,8 @@ function artifactContent(type: ArtifactType, seed: string, oneLiner: string, gat
   if (type === "quality_report") return passingQuality(gates);
   const generated = synthesize(ARTIFACT_SCHEMAS[type], `${seed}:${type}`);
   if (type === "venture_brief") return ARTIFACT_SCHEMAS.venture_brief.parse({ ...generated, oneLiner });
-  return type === "brand_system" ? { ...generated, tokens: generateDesignTokens({ seed }) } : generated;
+  if (type === "brand_system") return ARTIFACT_SCHEMAS.brand_system.parse({ ...generated, tokens: generateDesignTokens({ seed }) });
+  return generated;
 }
 
 async function seedCompleted(tx: Database, spec: (typeof COMPLETED)[number]): Promise<void> {

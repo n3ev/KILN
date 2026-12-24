@@ -22,7 +22,8 @@ BEGIN
     'checkpoints','agent_invocations','tool_calls','spend_authorisations','budget_envelopes',
     'artifacts','assets','credentials','credential_leases','connections','plans','subscriptions',
     'credit_ledger','cost_ledger','stripe_events','metric_snapshots','orders_mirror','webhook_receipts',
-    'daily_rollups','audit_log','abuse_reviews','break_glass_packets','job_queue','event_waiters'
+    'daily_rollups','audit_log','abuse_reviews','break_glass_packets','job_queue','event_waiters',
+    'web_sessions','auth_attempts'
   ]
   LOOP
     EXECUTE format('ALTER TABLE %I FORCE ROW LEVEL SECURITY', t);

@@ -1,6 +1,6 @@
 import { CategoryScreenResult, ComplianceBlocked } from "@kiln/contracts";
 import type { PhaseDef } from "@kiln/playbooks";
-import { stableRuntimeId, emitTracked } from "./tracking.js";
+import { RunHalted, stableRuntimeId, emitTracked } from "./tracking.js";
 import type { OrchestratorDeps, RunContextState } from "./runtime-types.js";
 
 function jurisdictions(run: RunContextState): string[] {
@@ -84,6 +84,7 @@ export async function runCompliancePreflight(
       "system",
     );
   } catch (error) {
+    if (error instanceof RunHalted) throw error;
     if (!(error instanceof ComplianceBlocked)) {
       run = await emitTracked(deps, run, { type: "tool.failed", toolCallId, error: errorRecord(error) }, "tool");
     }

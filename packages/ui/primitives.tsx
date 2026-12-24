@@ -1,4 +1,4 @@
-import { formatInstant } from "./format.js";
+import { formatDateTime } from "./format.js";
 import { Slot } from "@radix-ui/react-slot";
 import type { ComponentPropsWithoutRef, ReactNode } from "react";
 import { cn } from "./cn.js";
@@ -106,7 +106,7 @@ export function StalenessBanner({ provider, lastSyncedIso }: { provider: string;
   return (
     <div className="k-banner k-banner-warning">
       <strong>{provider} is out of date.</strong>{" "}
-      {lastSyncedIso ? `Last synced ${formatInstant(lastSyncedIso)}.` : "No successful sync yet."} The numbers below are
+      {lastSyncedIso ? `Last synced ${formatDateTime(lastSyncedIso)}.` : "No successful sync yet."} The numbers below are
       the most recent KILN has, not necessarily the most recent that exist.
     </div>
   );

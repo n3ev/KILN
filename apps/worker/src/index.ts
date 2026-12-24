@@ -4,6 +4,7 @@ import { closeDb } from "@kiln/db";
 import { logger } from "@kiln/observability";
 import { createDefaultWorkerRuntime } from "../bootstrap.js";
 import { runPoller } from "../poller.js";
+import { startSchedule } from "../schedule.js";
 
 export async function main(): Promise<void> {
   const controller = new AbortController();
@@ -19,6 +20,7 @@ export async function main(): Promise<void> {
   try {
     const runtime = createDefaultWorkerRuntime(controller.signal);
     logger.info("worker started", { pollIntervalMs: runtime.pollIntervalMs });
+    startSchedule(runtime.queue, controller.signal);
     await runPoller({ ...runtime, signal: controller.signal });
     logger.info("worker stopped cleanly");
   } finally {

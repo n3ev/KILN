@@ -1,6 +1,8 @@
+import { execFileSync } from "node:child_process";
 import { generateKeyPairSync } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
+import { deliverStripeEvent, withDatabase } from "./billing";
 import { completedVentures, intakeFixture } from "./fixtures";
 
 /**
@@ -79,6 +81,15 @@ async function theatreSnapshot(page: Page): Promise<TheatreSnapshot> {
   };
 }
 
+async function signUp(page: Page, app: string, email: string): Promise<void> {
+  await page.goto(`${app}/login`);
+  await page.getByLabel("Email").fill(email);
+  await page.getByRole("button", { name: "Email me a code" }).click();
+  await page.getByLabel("Code").fill("424242");
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page).toHaveURL(`${app}/ventures`);
+}
+
 test("marketing is concrete and routes into the product", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByRole("heading", { level: 1 })).toContainText("KILN builds and runs it");
@@ -120,7 +131,7 @@ test("a lapsed connection is stated on the dashboard and in the console", async 
   await page.goto("/console");
   await expect(page.getByRole("heading", { name: "Connections needing attention" })).toBeVisible();
   await expect(page.locator(".k-row").filter({ hasText: "Cogwright, Analytics" })).toContainText("expired");
-  await expect(page.locator(".k-console-table")).toContainText("Ember & Ash");
+  await expect(page.locator(".k-panel", { hasText: "Most expensive runs" })).toContainText("Ember & Ash");
 });
 
 test("the workshop fits a phone and keeps the chosen theme", async ({ page }) => {
@@ -135,9 +146,34 @@ test("the workshop fits a phone and keeps the chosen theme", async ({ page }) =>
   expect(await page.evaluate(() => document.documentElement.dataset["theme"])).toBe("light");
 });
 
-test("a new production customer signs up and establishes a tenant session", async ({ page }) => {
-  test.fixme(true, "The auth route currently documents offline bypass; it has no signup form or wired Supabase Auth bridge.");
-  await page.goto("/login");
+test("a new customer signs up, gets an empty account of their own, and signs out", async ({ page, request }) => {
+  test.skip(!workerRuns, needsWorker);
+  test.setTimeout(120_000);
+  const app = "http://127.0.0.1:3102";
+  // Playwright only waits for the main server.
+  await expect.poll(async () => (await request.get(`${app}/login`).catch(() => undefined))?.status(), { timeout: 90_000 }).toBe(200);
+
+  await page.goto(`${app}/ventures`);
+  await expect(page).toHaveURL(`${app}/login`);
+
+  await page.getByLabel("Email").fill("new.customer@example.test");
+  await page.getByRole("button", { name: "Email me a code" }).click();
+  await page.getByLabel("Code").fill("000000");
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page.locator("[role=alert].k-decision-stop")).toHaveText("That code is wrong or has expired.");
+
+  await page.getByLabel("Code").fill("424242");
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page).toHaveURL(`${app}/ventures`);
+  await expect(page.getByText("new.customer@example.test").first()).toBeVisible();
+  // Same database as the demo account, so any of its ventures here is a leak.
+  for (const venture of completedVentures) await expect(page.getByText(venture.name)).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Console" })).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await expect(page).toHaveURL(`${app}/login`);
+  await page.goto(`${app}/ventures`);
+  await expect(page).toHaveURL(`${app}/login`);
 });
 
 test("offline identity disclosure leads through intake into a durable queued run", async ({ page }) => {
@@ -345,37 +381,106 @@ for (const venture of completedVentures) {
     await expect(brand).toBeVisible();
     await expect(brand.getByText("Chosen direction")).toBeVisible();
     await brand.scrollIntoViewIfNeeded();
+    // The brand's own typefaces load on demand, after the preview appears.
+    await page.evaluate(() => document.fonts.ready.then(() => undefined));
     await expect(brand).toHaveScreenshot(`brand-preview-${venture.playbook}.png`);
   });
 }
 
-test("the customer exports their data and starts an encrypted handover", async ({ page }) => {
+test("a customer exports their account, starts a handover, and opens the packet without KILN", async ({ page }, testInfo) => {
+  const venture = completedVentures[0];
+
   await page.goto("/settings/data");
-  const downloading = page.waitForEvent("download");
-  await page.getByRole("link", { name: "Download export" }).click();
-  const file = await downloading;
-  expect(file.suggestedFilename()).toMatch(/^kiln-account-.*\.json$/);
-  const exported = readFileSync(await file.path(), "utf8");
-  expect(exported).toContain("Ember & Ash");
-  expect(Object.keys(JSON.parse(exported) as object).length).toBeGreaterThan(1);
+  const [accountExport] = await Promise.all([
+    page.waitForEvent("download"),
+    page.getByRole("link", { name: /download|export/i }).click(),
+  ]);
+  const exported = JSON.parse(readFileSync(await accountExport.path(), "utf8")) as { data: { ventures: { name: string }[] } };
+  expect(exported.data.ventures.map((row) => row.name)).toContain(venture.name);
 
+  const keys = generateKeyPairSync("x25519");
   await page.goto("/handover");
-  const { publicKey } = generateKeyPairSync("x25519");
-  await expect(async () => {
-    await page.getByLabel(/public key/i).fill(publicKey.export({ type: "spki", format: "pem" }).toString());
-    await expect(page.getByRole("button", { name: "Register public key" })).toBeEnabled({ timeout: 500 });
-  }).toPass();
-  await page.getByRole("button", { name: "Register public key" }).click();
-  await expect(page.getByText(/Public key registered/)).toBeVisible();
+  await page.getByLabel(/public key/i).fill(keys.publicKey.export({ format: "pem", type: "spki" }).toString());
+  await page.getByRole("button", { name: /(register|replace) public key/i }).click();
+  await expect(page.getByText("Public key registered.")).toBeVisible();
 
-  const venture = page.locator(".k-panel").filter({ has: page.getByRole("heading", { name: "Ember & Ash" }) });
-  await venture.getByRole("button", { name: "Start handover" }).click();
-  await expect(venture.getByText(/Packet assembled and encrypted/)).toBeVisible();
-  await page.reload();
-  await expect(venture.getByText(/Latest encrypted packet/)).toBeVisible();
+  const panel = page.locator(".k-panel", { hasText: venture.name });
+  await panel.getByRole("button", { name: "Start handover" }).click();
+  await expect(panel.getByText(/packet assembled and encrypted/i)).toBeVisible();
+
+  const save = async (link: string, name: string): Promise<string> => {
+    const [download] = await Promise.all([page.waitForEvent("download"), panel.getByRole("link", { name: link }).click()]);
+    const path = testInfo.outputPath(name);
+    await download.saveAs(path);
+    return path;
+  };
+  const packet = await save("Download packet", "packet.json");
+  const script = await save("kiln-decrypt.mjs", "kiln-decrypt.mjs");
+  const keyFile = testInfo.outputPath("private.pem");
+  writeFileSync(keyFile, keys.privateKey.export({ format: "pem", type: "pkcs8" }).toString());
+
+  const opened = JSON.parse(execFileSync(process.execPath, [script, packet, keyFile], { encoding: "utf8" })) as {
+    exportData: { venture: { name: string }; artifacts: unknown[] };
+  };
+  expect(opened.exportData.venture.name).toBe(venture.name);
+  expect(opened.exportData.artifacts.length).toBeGreaterThan(0);
 });
 
-test("card decline enters grace, pauses after seven days, and recovers after payment", async ({ page }) => {
-  test.fixme(true, "Prompt-one billing persists past_due, but the grace timer, read-only pause, recovery UI, and visible banner are explicit prompt-3 stubs.");
-  await page.goto("/billing");
+test("the operator console shows what each account pays and costs", async ({ page }) => {
+  await page.goto("/console");
+  const margins = page.locator(".k-panel", { hasText: "Margin by account" });
+  await expect(margins.getByRole("row", { name: /Studio \$1,200/ })).toBeVisible();
+  await expect(page.getByText("Sign-ups by month")).toBeVisible();
+});
+
+test("card decline enters grace, pauses after seven days, and recovers after payment", async ({ page, request }) => {
+  test.skip(!workerRuns, needsWorker);
+  test.setTimeout(150_000);
+  // Its own account: pausing the shared demo one would break every other spec.
+  const app = "http://127.0.0.1:3102";
+  const email = "late.payer@example.test";
+  await expect.poll(async () => (await request.get(`${app}/login`).catch(() => undefined))?.status(), { timeout: 90_000 }).toBe(200);
+  await signUp(page, app, email);
+
+  const { accountId, planId } = await withDatabase(async (sql) => {
+    const [account] = await sql<{ id: string }[]>`SELECT account_id AS id FROM users WHERE email = ${email}`;
+    const [plan] = await sql<{ id: string }[]>`SELECT id FROM plans WHERE name = 'Founder'`;
+    return { accountId: account!.id, planId: plan!.id };
+  });
+  const customer = `cus_${accountId}`;
+  const subscription = `sub_${accountId}`;
+  const banner = page.getByRole("main").getByRole("status");
+  const showsBilling = async (check: () => Promise<void>) => {
+    await expect(async () => {
+      await page.goto(`${app}/billing`);
+      await check();
+    }).toPass({ timeout: 30_000 });
+  };
+  const createToken = () => page.evaluate(async () =>
+    (await fetch("/api/mcp/tokens", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ label: "e2e" }) })).status);
+
+  await deliverStripeEvent(request, app, "checkout.session.completed", {
+    client_reference_id: accountId, customer, subscription, payment_status: "paid",
+    metadata: { kiln_account_id: accountId, kiln_plan_id: planId },
+  });
+  await showsBilling(async () => {
+    await expect(page.getByRole("button", { name: "Current plan" })).toBeVisible({ timeout: 1_000 });
+    await expect(banner).toHaveCount(0);
+  });
+
+  await deliverStripeEvent(request, app, "invoice.payment_failed", { customer, subscription });
+  await showsBilling(() => expect(banner).toContainText("Your last payment failed. Everything keeps working until", { timeout: 1_000 }));
+  expect(await createToken()).not.toBe(402);
+
+  // Seven days pass, and the hourly job runs.
+  await withDatabase(async (sql) => {
+    await sql`UPDATE accounts SET payment_failed_at = now() - interval '7 days' WHERE id = ${accountId}`;
+    await sql`INSERT INTO job_queue (name, payload) VALUES ('billing.maintain', '{}'::jsonb)`;
+  });
+  await showsBilling(() => expect(banner).toContainText("because payment is overdue. Nothing has been deleted.", { timeout: 1_000 }));
+  expect(await createToken()).toBe(402);
+
+  await deliverStripeEvent(request, app, "invoice.paid", { customer, subscription });
+  await showsBilling(() => expect(banner).toHaveCount(0, { timeout: 1_000 }));
+  expect(await createToken()).not.toBe(402);
 });

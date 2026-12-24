@@ -1,11 +1,14 @@
+import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 import { Sidebar } from "../../components/sidebar";
-import { requireOperatorSession } from "../../lib/session";
+import { isOperator, requireSession } from "../../lib/session";
 
 export const dynamic = "force-dynamic";
 
 export default async function AdminLayout({ children }: { children: ReactNode }) {
-  const session = await requireOperatorSession();
+  const session = await requireSession();
+  // Not a 403: customers have no need to know the console exists.
+  if (!isOperator(session)) notFound();
   return (
     <div className="k-shell k-shell-console">
       <Sidebar

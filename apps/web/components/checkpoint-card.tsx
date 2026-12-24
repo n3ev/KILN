@@ -1,7 +1,7 @@
 "use client";
 
 import type { Checkpoint } from "@kiln/contracts";
-import { Badge, Button, Field, Textarea } from "@kiln/ui";
+import { Badge, Button, Field, Textarea, formatDateTime } from "@kiln/ui";
 import { useMemo, useState } from "react";
 
 const KINDS: Record<Checkpoint["kind"], string> = {
@@ -38,7 +38,7 @@ export function CheckpointCard({ checkpoint, compact = false, onDecided }: { che
     <article className="k-checkpoint-card" data-state={state}>
       <header>
         <div><Badge tone="warning">{KINDS[checkpoint.kind]}</Badge><h3>{checkpoint.title}</h3></div>
-        <span className="k-muted">Decide by <time dateTime={checkpoint.expiresAt}>{new Date(checkpoint.expiresAt).toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "UTC" })} UTC</time></span>
+        <span className="k-muted">Decide by <time dateTime={checkpoint.expiresAt}>{formatDateTime(checkpoint.expiresAt)}</time></span>
       </header>
       <p className="k-checkpoint-question">{checkpoint.prompt.question}</p>
       {!compact ? <p className="k-checkpoint-context">{checkpoint.prompt.context}</p> : null}

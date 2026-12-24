@@ -1,5 +1,7 @@
+import { spawnSync } from "node:child_process";
 import { generateKeyPairSync, randomUUID } from "node:crypto";
-import { rmSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { HandoverPacket } from "@kiln/contracts";
@@ -96,5 +98,30 @@ describe("handover command", () => {
     expect(decrypted.packet.ventureId).toBe(ventureId);
     expect(decrypted.exportData).toMatchObject({ venture: { id: ventureId }, assets: [{ id: assetId }] });
     expect(decrypted.recoveryMaterials).toEqual([]);
+
+    // The customer's route: download, then open with the standalone script.
+    const route = await import("../app/api/handover/packets/[packetId]/route");
+    const download = await route.GET(new Request("http://localhost/"), { params: Promise.resolve({ packetId: receipt.packetId }) });
+    expect(download.headers.get("content-disposition")).toContain("attachment");
+    const downloads = mkdtempSync(resolve(tmpdir(), "kiln-handover-"));
+    const packetFile = resolve(downloads, "packet.json");
+    const keyFile = resolve(downloads, "private.pem");
+    writeFileSync(packetFile, await download.text());
+    writeFileSync(keyFile, privatePem);
+    const script = resolve(dirname(fileURLToPath(import.meta.url)), "../public/kiln-decrypt.mjs");
+    const opened = spawnSync(process.execPath, [script, packetFile, keyFile], { encoding: "utf8" });
+    expect(opened.stderr).toBe("");
+    expect(JSON.parse(opened.stdout)).toEqual(decrypted);
+
+    const otherKey = generateKeyPairSync("x25519").privateKey.export({ format: "pem", type: "pkcs8" }).toString();
+    writeFileSync(keyFile, otherKey);
+    const refused = spawnSync(process.execPath, [script, packetFile, keyFile], { encoding: "utf8" });
+    expect(refused.status).toBe(1);
+    expect(refused.stderr).toContain("Wrong private key");
+    expect(refused.stdout).toBe("");
+
+    const missing = await route.GET(new Request("http://localhost/"), { params: Promise.resolve({ packetId: ventureId }) });
+    expect(missing.status).toBe(404);
+    rmSync(downloads, { recursive: true, force: true });
   });
 });

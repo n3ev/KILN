@@ -17,3 +17,10 @@
 .k-login { display: grid; align-content: center; justify-items: start; gap: var(--k-space-5); max-width: 480px; min-height: 100dvh; margin: 0 auto; padding: var(--k-space-5); }
 .k-login h1 { margin-top: var(--k-space-6); font: 400 var(--k-text-3xl)/1.1 var(--k-font-serif); letter-spacing: -0.015em; }
 .k-login p { color: var(--k-text-muted); }
+
+.k-login-form { display: grid; gap: var(--k-space-4); width: 100%; }
+.k-sign-out { padding: 0; border: 0; background: none; color: var(--k-text-muted); font: inherit; font-size: var(--k-text-xs); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.k-sign-out:hover { color: var(--k-text); }
+.k-handover-packet { display: grid; justify-items: start; gap: var(--k-space-3); margin-top: var(--k-space-3); }
+.k-handover-packet p { max-width: 68ch; color: var(--k-text-muted); font-size: var(--k-text-sm); }
+.k-handover-packet pre { max-width: 100%; overflow-x: auto; padding: var(--k-space-3); border: 1px solid var(--k-border); font: var(--k-text-xs) var(--k-font-mono); }

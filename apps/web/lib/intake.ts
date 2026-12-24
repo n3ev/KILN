@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { can } from "@kiln/billing";
+import { can, creditSummary } from "@kiln/billing";
 import { Archetype, Autonomy, VentureBrief, type VentureBrief as VentureBriefValue } from "@kiln/contracts";
 import { rowsOf } from "@kiln/db";
 import { PostgresJobQueue } from "@kiln/jobs";
@@ -46,7 +46,7 @@ export const IntakeDraft = z.object({
 export type IntakeDraft = z.infer<typeof IntakeDraft>;
 
 export class IntakeCommandError extends Error {
-  constructor(readonly code: "account_unavailable" | "entitlement_denied" | "queue_unavailable", message: string, readonly status: number) {
+  constructor(readonly code: "account_unavailable" | "plan_required" | "entitlement_denied" | "credits_short" | "queue_unavailable", message: string, readonly status: number) {
     super(message);
     this.name = "IntakeCommandError";
   }
@@ -62,7 +62,8 @@ const AccountRow = z.object({
   status: z.enum(["trialing", "active", "past_due", "suspended", "closed"]),
   autonomy_default: Autonomy,
   entitlements: z.unknown(),
-  plan_active: z.boolean(),
+  /** Null until the account picks a plan. */
+  plan_active: z.boolean().nullable(),
 });
 const ExistingRun = z.object({ run_id: z.string().uuid(), venture_id: z.string().uuid(), playbook_id: z.string() });
 const CountRow = z.object({ count: z.coerce.number().int().nonnegative() });
@@ -196,10 +197,13 @@ export async function createIntakeRun(input: IntakeDraft): Promise<IntakeRunRece
     const idempotencyKey = `intake:${session.accountId}:${input.idempotencyKey}`;
     const accountRaw = rowsOf<unknown>(await tx.execute(sql`
       SELECT a.status, a.autonomy_default, p.entitlements, p.active AS plan_active
-      FROM accounts a JOIN plans p ON p.id = a.plan_id
+      FROM accounts a LEFT JOIN plans p ON p.id = a.plan_id
       WHERE a.id = ${session.accountId}
     `))[0];
     const account = AccountRow.safeParse(accountRaw);
+    if (account.success && account.data.plan_active === null) {
+      throw new IntakeCommandError("plan_required", "Choose a plan on the Billing page before starting a build.", 402);
+    }
     if (!account.success || account.data.status === "suspended" || account.data.status === "closed" || !account.data.plan_active) {
       throw new IntakeCommandError("account_unavailable", "This account cannot start a build right now.", 403);
     }
@@ -235,6 +239,14 @@ export async function createIntakeRun(input: IntakeDraft): Promise<IntakeRunRece
     }
     if (!can(entitled, "credits.weekly", requiredCredits)) {
       throw new IntakeCommandError("entitlement_denied", "The build estimate exceeds this plan's weekly credit allowance.", 403);
+    }
+    const { balance } = await creditSummary(tx, session.accountId);
+    if (balance < requiredCredits) {
+      throw new IntakeCommandError(
+        "credits_short",
+        `This build needs about ${requiredCredits.toLocaleString("en-GB")} credits and you have ${Math.max(0, balance).toLocaleString("en-GB")}. Top up on the Billing page.`,
+        402,
+      );
     }
 
     const now = new Date().toISOString();

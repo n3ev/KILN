@@ -1,7 +1,9 @@
 import type { ReactNode } from "react";
 import { Sidebar } from "../../components/sidebar";
+import { currentCredits, currentStanding } from "../../lib/account-standing";
 import { listPendingCheckpoints, listVentures } from "../../lib/queries";
-import { requireSession } from "../../lib/session";
+import { isOperator, requireSession } from "../../lib/session";
+import { StandingBanner } from "./standing-banner";
 
 // Every customer surface is database-backed. Static prerendering would open
 // the embedded Postgres during `next build`, bake demo data into HTML, and fail
@@ -9,7 +11,8 @@ import { requireSession } from "../../lib/session";
 export const dynamic = "force-dynamic";
 
 export default async function AppLayout({ children }: { children: ReactNode }) {
-  const [session, ventures, checkpoints] = await Promise.all([requireSession(), listVentures(), listPendingCheckpoints()]);
+  const session = await requireSession();
+  const [ventures, checkpoints, standing, credits] = await Promise.all([listVentures(), listPendingCheckpoints(), currentStanding(), currentCredits()]);
 
   return (
     <div className="k-shell">
@@ -17,6 +20,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
         surface="workshop"
         label="Workspace"
         session={{ name: session.name, detail: session.mode === "offline" ? "Demo account, offline" : session.email }}
+        canSignOut={session.mode === "supabase"}
         groups={[
           { title: "Build", items: [
             { href: "/intake", label: "New venture" },
@@ -30,11 +34,14 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
             { href: "/settings/verification", label: "Verification" },
             ...(session.role === "owner" ? [{ href: "/settings/data", label: "Data and privacy" }] : []),
             { href: "/handover", label: "Handover" },
-            { href: "/console", label: "Console" },
+            ...(isOperator(session) ? [{ href: "/console", label: "Console" }] : []),
           ] },
         ]}
       />
-      <main className="k-main">{children}</main>
+      <main className="k-main">
+        <StandingBanner standing={standing} credits={credits} />
+        {children}
+      </main>
     </div>
   );
 }
