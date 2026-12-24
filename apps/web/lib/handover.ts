@@ -3,6 +3,7 @@ import {
   BreakGlassPayload,
   BreakGlassPublicKeyRegistration,
   BreakGlassPublicKeyRequest,
+  EncryptedBreakGlassEnvelope,
   type BreakGlassPublicKeyRegistration as KeyRegistration,
 } from "@kiln/contracts";
 import {
@@ -80,7 +81,7 @@ function requireOwner(role: string): void {
 
 export class HandoverCommandError extends Error {
   constructor(
-    readonly code: "owner_required" | "key_required" | "no_assets" | "venture_not_found" | "run_not_found" | "invalid_key" | "already_transferred",
+    readonly code: "owner_required" | "key_required" | "no_assets" | "packet_not_found" | "venture_not_found" | "run_not_found" | "invalid_key" | "already_transferred",
     message: string,
     readonly status: number,
   ) {
@@ -187,6 +188,23 @@ export async function registerBreakGlassPublicKey(input: unknown): Promise<KeyRe
         'account', ${session.accountId}, ${JSON.stringify({ algorithm: BREAK_GLASS_ALGORITHM, fingerprintSha256: fingerprint })}::jsonb)
     `);
     return BreakGlassPublicKeyRegistration.parse({ algorithm: BREAK_GLASS_ALGORITHM, fingerprintSha256: fingerprint, registeredAt });
+  });
+}
+
+export async function readHandoverPacket(packetId: string): Promise<EncryptedBreakGlassEnvelope> {
+  return withSessionAccount(async (tx, session) => {
+    requireOwner(session.role);
+    const row = rowsOf<unknown>(await tx.execute(sql`
+      SELECT p.envelope FROM break_glass_packets p JOIN ventures v ON v.id = p.venture_id
+      WHERE p.id = ${packetId} AND v.account_id = ${session.accountId}
+    `))[0];
+    const parsed = z.object({ envelope: Json.pipe(EncryptedBreakGlassEnvelope) }).safeParse(row);
+    if (!parsed.success) throw new HandoverCommandError("packet_not_found", "Packet not found.", 404);
+    await tx.execute(sql`
+      INSERT INTO audit_log (account_id, actor, action, subject_type, subject_id)
+      VALUES (${session.accountId}, ${`user:${session.userId}`}, 'handover.packet_downloaded', 'break_glass_packet', ${packetId})
+    `);
+    return parsed.data.envelope;
   });
 }
 

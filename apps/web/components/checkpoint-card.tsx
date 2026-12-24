@@ -1,8 +1,13 @@
 "use client";
 
 import type { Checkpoint } from "@kiln/contracts";
-import { Badge, Button, Field, Textarea } from "@kiln/ui";
+import { Badge, Button, Field, Textarea, formatDateTime } from "@kiln/ui";
 import { useMemo, useState } from "react";
+
+const KINDS: Record<Checkpoint["kind"], string> = {
+  hard_gate: "Your decision", spend_authorisation: "Spending", quality_override: "Quality override", reconnect: "Reconnect",
+  archetype_ambiguous: "Which kind of business", critic_escalation: "Critic and author disagree", repair_escalation: "Needs help", kill_recommendation: "KILN advises stopping",
+};
 
 export function CheckpointCard({ checkpoint, compact = false, onDecided }: { checkpoint: Checkpoint; compact?: boolean; onDecided?: (status: "approved" | "rejected") => void }) {
   const recommended = useMemo(() => checkpoint.options.find((option) => option.recommended) ?? checkpoint.options[0], [checkpoint.options]);
@@ -32,8 +37,8 @@ export function CheckpointCard({ checkpoint, compact = false, onDecided }: { che
   return (
     <article className="k-checkpoint-card" data-state={state}>
       <header>
-        <div><Badge tone="warning">{checkpoint.kind.replace(/_/g, " ")}</Badge><h3>{checkpoint.title}</h3></div>
-        <span className="k-muted">expires {new Date(checkpoint.expiresAt).toLocaleString()}</span>
+        <div><Badge tone="warning">{KINDS[checkpoint.kind]}</Badge><h3>{checkpoint.title}</h3></div>
+        <span className="k-muted">Decide by <time dateTime={checkpoint.expiresAt}>{formatDateTime(checkpoint.expiresAt)}</time></span>
       </header>
       <p className="k-checkpoint-question">{checkpoint.prompt.question}</p>
       {!compact ? <p className="k-checkpoint-context">{checkpoint.prompt.context}</p> : null}
@@ -42,7 +47,7 @@ export function CheckpointCard({ checkpoint, compact = false, onDecided }: { che
         {checkpoint.options.map((option) => (
           <label className="k-checkpoint-option" key={option.id} data-selected={optionId === option.id}>
             <input type="radio" name={`option-${checkpoint.id}`} value={option.id} checked={optionId === option.id} onChange={() => setOptionId(option.id)} />
-            <span><strong>{option.label}{option.recommended ? " · recommended" : ""}</strong><small>{option.description}</small><em>{option.consequence}</em></span>
+            <span><strong>{option.label}</strong>{option.recommended ? <b className="k-recommended">KILN recommends this</b> : null}<small>{option.description}</small><em>{option.consequence}</em></span>
           </label>
         ))}
       </fieldset>
@@ -50,7 +55,7 @@ export function CheckpointCard({ checkpoint, compact = false, onDecided }: { che
       <footer>
         <Button variant="primary" disabled={!optionId || vetoWindowOpen || state === "saving" || state === "approved" || state === "rejected"} onClick={() => void decide("approved")}>{state === "saving" ? "Recording…" : vetoWindowOpen ? "Waiting for veto window" : "Approve selection"}</Button>
         <Button variant="ghost" disabled={state === "saving" || state === "approved" || state === "rejected"} onClick={() => void decide("rejected")}>Reject and pause</Button>
-        {state === "approved" ? <span className="k-decision-ok">Approved and recorded</span> : state === "rejected" ? <span className="k-decision-stop">Rejected; run remains paused</span> : state === "error" ? <span className="k-decision-stop">Could not record the decision. Try again.</span> : null}
+        {state === "approved" ? <span className="k-decision-ok">Approved and recorded</span> : state === "rejected" ? <span className="k-decision-stop">Rejected. The run stays paused.</span> : state === "error" ? <span className="k-decision-stop">Could not record the decision. Try again.</span> : null}
       </footer>
     </article>
   );

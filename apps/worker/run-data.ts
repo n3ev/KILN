@@ -14,6 +14,7 @@ export const RunRow = z.object({
   id: z.string().uuid(),
   ventureId: z.string().uuid(),
   accountId: z.string().uuid(),
+  accountStatus: z.enum(["trialing", "active", "past_due", "suspended", "closed"]),
   playbookId: z.string().min(1),
   playbookVersion: z.string().min(1),
   autonomy: z.enum(["supervised", "guided", "autonomous"]),
@@ -47,6 +48,7 @@ export async function loadRunData(
     const row = rowsOf<RunRow>(
       await tx.execute(sql`
         SELECT r.id, r.venture_id AS "ventureId", v.account_id AS "accountId",
+               account.status::text AS "accountStatus",
                r.playbook_id AS "playbookId", r.playbook_version AS "playbookVersion",
                r.autonomy::text AS autonomy, r.seed, r.sandbox,
                r.budget_micros AS "budgetMicros", v.archetype::text AS archetype,

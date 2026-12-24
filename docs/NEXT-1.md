@@ -1,5 +1,7 @@
 # Next session — paste this into a fresh window
 
+> Superseded by `docs/NEXT-2.md`. Kept because the audit refers to its steps.
+
 You are picking up KILN after prompt 1. Read `docs/AUDIT-1.md` (including
 **section 8**, the addendum) and `docs/HANDOFF-1.md` before doing anything else.
 

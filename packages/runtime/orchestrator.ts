@@ -15,7 +15,7 @@ import { runCompliancePreflight } from "./compliance-preflight.js";
 import { routeHumanDirectivesAtBoundary } from "./directives.js";
 import { qualityFailures } from "./quality-runner.js";
 import type { OrchestratorDeps, RunContextState } from "./runtime-types.js";
-import { emitTracked, refreshAtBoundary, stableRuntimeId } from "./tracking.js";
+import { RunHalted, emitTracked, refreshAtBoundary, stableRuntimeId } from "./tracking.js";
 
 export type { OrchestratorDeps, QualityEvidence, RunContextState } from "./runtime-types.js";
 export { MAX_REPAIR_CYCLES } from "./artifact-runner.js";
@@ -143,6 +143,7 @@ export async function runPhase(
     try {
       return await executePhaseAttempt(deps, run, playbook, phase, attempt);
     } catch (error) {
+      if (error instanceof RunHalted) throw error;
       const phaseId = stableRuntimeId(run.state.runId, "phase", phase.key);
       run = await emitTracked(
         deps,

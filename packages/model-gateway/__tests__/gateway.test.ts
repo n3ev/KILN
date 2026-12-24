@@ -70,6 +70,18 @@ describe("provider selection boundary", () => {
 });
 
 describe("schema synthesis", () => {
+  it("never describes a mock build as live", () => {
+    for (let i = 0; i < 40; i++) expect(synthesize(z.object({ sandbox: z.boolean() }), `live-${i}`).sandbox).toBe(true);
+  });
+
+  it("never ends a period before it starts", () => {
+    const period = z.object({ to: z.string().datetime(), from: z.string().datetime() });
+    for (let i = 0; i < 40; i++) {
+      const value = synthesize(period, `period-${i}`);
+      expect(Date.parse(value.from)).toBeLessThanOrEqual(Date.parse(value.to));
+    }
+  });
+
   it("satisfies every real artifact contract", () => {
     // The contracts with refinements and deep nesting are exactly the ones a
     // naive synthesiser fails on, so they are the ones worth asserting.

@@ -139,9 +139,11 @@ immediately; those failures can stop the business.
 
 The customer uses its private break-glass key to decrypt the latest escrow
 packet and follows the provider recovery contacts in the manifest. KILN stores
-only the customer's public key and the recipient-only envelope. The local
-customer-side decrypt helper is `@kiln/connectors/handover/decrypt`; it verifies
-the recipient fingerprint and AES-GCM tag before parsing the packet. Scheduled
+only the customer's public key and the recipient-only envelope. Customers
+download the packet from the Handover page and open it with
+`apps/web/public/kiln-decrypt.mjs`, a single file that needs only Node 18. It
+verifies the recipient fingerprint and AES-GCM tag before writing anything.
+Tell customers to keep a copy beside their private key. Scheduled
 object-storage delivery, long-lived signed URLs, email delivery, and lifecycle
 testing remain prompt-5 work and must ship before managed custody is offered
 live.

@@ -53,7 +53,13 @@ interface Driver {
   execScript: (source: string) => Promise<void>;
 }
 
-let instance: Driver | undefined;
+/**
+ * One driver per process, held on `globalThis` rather than in this module.
+ * Next's dev server evaluates the module again as pages compile, and each copy
+ * would open its own pool and never close it. It holds the promise, not the
+ * driver, so that calls arriving together share one connection attempt.
+ */
+const shared = globalThis as typeof globalThis & { kilnDriver?: Promise<Driver> };
 
 async function createEmbedded(): Promise<Driver> {
   const { PGlite } = await import("@electric-sql/pglite");
@@ -99,10 +105,15 @@ async function createRemote(url: string): Promise<Driver> {
 }
 
 async function driver(): Promise<Driver> {
-  instance ??= config().DATABASE_URL
-    ? await createRemote(config().DATABASE_URL as string)
-    : await createEmbedded();
-  return instance;
+  const url = config().DATABASE_URL;
+  const opening = (shared.kilnDriver ??= url ? createRemote(url) : createEmbedded());
+  try {
+    return await opening;
+  } catch (error) {
+    // A failed attempt must not be handed to every later caller.
+    if (shared.kilnDriver === opening) delete shared.kilnDriver;
+    throw error;
+  }
 }
 
 /** Process-wide singleton. Safe to call from anywhere, including request paths. */
@@ -132,8 +143,9 @@ export function rowsOf<T>(result: unknown): T[] {
 }
 
 export async function closeDb(): Promise<void> {
-  await instance?.close();
-  instance = undefined;
+  const open = shared.kilnDriver;
+  delete shared.kilnDriver;
+  await (await open)?.close();
 }
 
 /**

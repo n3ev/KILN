@@ -15,6 +15,8 @@ const temp = mkdtempSync(join(tmpdir(), "kiln-billing-service-"));
 const accountId = "00000000-0000-4000-8000-000000000021";
 const emptyAccountId = "00000000-0000-4000-8000-000000000022";
 const planId = "00000000-0000-4000-8000-000000000023";
+const operatorId = "00000000-0000-4000-8000-000000000024";
+const changedUrl = { now: "https://app.example.test/now", period_end: "https://app.example.test/later" };
 
 beforeAll(async () => {
   process.env["KILN_PGDATA"] = join(temp, "pgdata");
@@ -57,6 +59,7 @@ describe("billing service", () => {
         interval: "month",
         successUrl: "https://app.example.test/success",
         cancelUrl: "https://app.example.test/cancel",
+        changedUrl,
       },
       adapter,
     );
@@ -85,11 +88,42 @@ describe("billing service", () => {
         interval: "year",
         successUrl: "https://app.example.test/success",
         cancelUrl: "https://app.example.test/cancel",
+        changedUrl,
       },
       adapter,
     );
     expect(createCheckout.mock.calls[0]?.[0]).not.toHaveProperty("customerId");
     expect(createCheckout.mock.calls[0]?.[0].customerEmail).toBe("new@example.test");
+  });
+
+  it("changes a subscriber's plan in place: up at once, down when the period ends, never while overdue", async () => {
+    const subscriber = "00000000-0000-4000-8000-000000000025";
+    const db = await getDb();
+    const run = (statement: ReturnType<typeof sql>) => asServiceRole(db, async (tx) => void await tx.execute(statement));
+    await run(sql`INSERT INTO plans (id, name, price_weekly_cents, entitlements)
+      VALUES (${operatorId}, 'Operator', 49900, ${JSON.stringify(PLAN_CATALOGUE[1]!.entitlements)}::jsonb)`);
+    await run(sql`INSERT INTO accounts (id, name, status, plan_id) VALUES (${subscriber}, 'Subscriber', 'active', ${planId})`);
+    await run(sql`INSERT INTO subscriptions (account_id, plan_id, stripe_subscription_id, status)
+      VALUES (${subscriber}, ${planId}, 'sub_change', 'active')`);
+
+    const adapter = new MockBillingAdapter();
+    const checkout = vi.spyOn(adapter, "createCheckout");
+    const change = vi.spyOn(adapter, "changePlan");
+    const choose = (id: string) => startCheckout({
+      accountId: subscriber, planId: id, customerEmail: "s@example.test", interval: "week",
+      successUrl: "https://app.example.test/success", cancelUrl: "https://app.example.test/cancel", changedUrl,
+    }, adapter);
+
+    expect((await choose(operatorId)).url).toBe(changedUrl.now);
+    expect(change).toHaveBeenLastCalledWith(expect.objectContaining({ subscriptionId: "sub_change", effective: "now" }));
+
+    await run(sql`UPDATE subscriptions SET plan_id = ${operatorId} WHERE stripe_subscription_id = 'sub_change'`);
+    expect((await choose(planId)).url).toBe(changedUrl.period_end);
+    expect(change).toHaveBeenLastCalledWith(expect.objectContaining({ planId, effective: "period_end" }));
+
+    await run(sql`UPDATE subscriptions SET status = 'past_due' WHERE stripe_subscription_id = 'sub_change'`);
+    await expect(choose(planId)).rejects.toThrow("Settle the overdue payment");
+    expect(checkout).not.toHaveBeenCalled();
   });
 
   it("fails closed when the account or active plan cannot be found", async () => {
@@ -102,6 +136,7 @@ describe("billing service", () => {
           interval: "week",
           successUrl: "https://app.example.test/success",
           cancelUrl: "https://app.example.test/cancel",
+          changedUrl,
         },
         new MockBillingAdapter(),
       ),
@@ -132,6 +167,8 @@ describe("billing service", () => {
     const liveAdapter: BillingAdapter = {
       kind: "stripe",
       createCheckout: vi.fn(),
+      createTopUp: vi.fn(),
+      changePlan: vi.fn(),
       createPortal: vi.fn(),
       verifyWebhook: vi.fn(),
     };

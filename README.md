@@ -44,7 +44,14 @@ runs an embedded Postgres. The Run Theatre streams a complete build.
 | `packages/vault` | Envelope encryption, scoped credential leases |
 | `packages/mirror` | Metric ingestion and normalisation |
 
+## The build spec
+
+Comments that cite `CLAUDE.md §N` refer to the original build prompt, kept in
+`CLAUDE.md` at the root.
+
 ## The rules that matter
+
+Read `docs/BRAND.md` before changing the interface: KILN should look and feel like a kiln.
 
 Read `docs/agent-authoring.md` before adding an agent, and the quality package's
 slop-lint rules before writing anything that generates customer-facing
@@ -61,6 +68,8 @@ prose. The short version:
 ```bash
 pnpm test          # unit + integration (Vitest)
 pnpm test:e2e      # Playwright
+# KILN_CHROMIUM_PATH=/path/to/chromium uses a browser already on the machine
+# (the four screenshot baselines need the pinned build: pnpm exec playwright install chromium)
 pnpm demo:run      # full persisted sandbox build and sales smoke
 pnpm run:replay -- <runId> # isolated mock replay; exits nonzero on artifact drift
 ```

@@ -2,7 +2,11 @@ import type { NextConfig } from "next";
 import { resolve } from "node:path";
 
 const config: NextConfig = {
+  // Two dev servers cannot share a build directory; the e2e suite runs two.
+  distDir: process.env["KILN_NEXT_DIST_DIR"] ?? ".next",
   reactStrictMode: true,
+  // The badge sits on top of the account name, and in every screenshot baseline.
+  devIndicators: false,
   // Internal packages ship TypeScript source rather than a build artifact, so
   // there is no build step between editing a package and seeing it in the app.
   transpilePackages: [

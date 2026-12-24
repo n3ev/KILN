@@ -4,7 +4,7 @@ import {
   RotationRequest,
   type EscrowScheduleReceipt,
 } from "@kiln/connectors";
-import { StripeJobPayload } from "@kiln/billing";
+import { StripeJobPayload, type DunningSweep, type SubscriptionDrift } from "@kiln/billing";
 import type { DurableJob, JobHandler, JobQueue } from "@kiln/jobs";
 import type { MirrorWriteResult, ReconcileOptions } from "@kiln/mirror";
 import { logger, type Logger } from "@kiln/observability";
@@ -16,6 +16,8 @@ export const JOB_NAMES = {
   credentialRotate: "credential.rotate",
   escrowSchedule: "escrow.schedule",
   billingStripeEvent: "billing.stripe-event",
+  billingMaintain: "billing.maintain",
+  billingReconcile: "billing.reconcile",
 } as const;
 
 export const RunExecutePayload = z.object({
@@ -63,6 +65,8 @@ export interface EscrowSchedulingService {
 
 export interface BillingEventService {
   process(eventId: string): Promise<boolean>;
+  maintain(): Promise<DunningSweep>;
+  reconcile(): Promise<readonly SubscriptionDrift[]>;
 }
 
 export interface JobServices {
@@ -164,6 +168,14 @@ export function createJobHandlers(options: CreateJobHandlersOptions): Record<str
         eventId: payload.eventId,
         processed,
       });
+    }),
+    [JOB_NAMES.billingMaintain]: wrap(async (job) => {
+      const swept = await options.services.billing.maintain();
+      log.info("billing maintenance job handled", { jobId: job.id, ...swept });
+    }),
+    [JOB_NAMES.billingReconcile]: wrap(async (job) => {
+      const drift = await options.services.billing.reconcile();
+      log.info("billing reconciliation job handled", { jobId: job.id, drift: drift.length });
     }),
   };
 }

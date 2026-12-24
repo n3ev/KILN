@@ -97,7 +97,7 @@ function synthesizeString(schema: z.ZodTypeAny, ctx: Ctx): string {
     case "email":
       return `hello@${ctx.rng.pick(["kilnworks", "emberstudio", "quarrygoods"])}.co`;
     case "url":
-      return `https://${ctx.rng.pick(["example-supplier", "trade-directory"])}.co/${ctx.rng.int(100, 999)}`;
+      return `https://${ctx.rng.pick(["example-supplier", "trade-directory"])}.example/${ctx.rng.int(100, 999)}`;
     case "startsWith": {
       const prefix = checks.startsWith ?? "/";
       return `${prefix}${ctx.rng.pick(["shop", "about", "contact", "faq"])}`;
@@ -122,6 +122,14 @@ function synthesizeString(schema: z.ZodTypeAny, ctx: Ctx): string {
     ...(checks.max !== undefined ? { maxLength: checks.max } : {}),
   };
   return synthString(hint);
+}
+
+/** Two independent draws can put the end of a period before its start, which is valid by schema and nonsense to read. */
+function orderPeriod(value: Record<string, unknown>): Record<string, unknown> {
+  const { from, to } = value;
+  if (typeof from !== "string" || typeof to !== "string") return value;
+  if (Number.isNaN(Date.parse(from)) || Number.isNaN(Date.parse(to)) || from <= to) return value;
+  return { ...value, from: to, to: from };
 }
 
 /**
@@ -220,6 +228,8 @@ export function synthesizeValue(schema: z.ZodTypeAny, ctx: Ctx): unknown {
       if (["passed", "footerLinked", "satisfied", "testModeVerified", "complete"].includes(key)) {
         return true;
       }
+      // Nothing a mock describes exists, so it may never say a build is live.
+      if (key === "sandbox") return true;
       return ctx.rng.bool(0.7);
     }
     case "ZodDate":
@@ -297,7 +307,7 @@ export function synthesizeValue(schema: z.ZodTypeAny, ctx: Ctx): unknown {
         const generated = synthesizeValue(value, child(ctx, key));
         if (generated !== undefined) out[key] = generated;
       }
-      return out;
+      return orderPeriod(out);
     }
 
     case "ZodRecord": {
@@ -350,7 +360,13 @@ export function synthesizeValue(schema: z.ZodTypeAny, ctx: Ctx): unknown {
  * jittered seed when a refinement rejects the first attempt. Throws rather than
  * returning something invalid.
  */
-export function synthesize<T extends z.ZodTypeAny>(schema: T, seed: string, attempts = 6): z.infer<T> {
+export function synthesize<T extends z.ZodTypeAny>(
+  schema: T,
+  seed: string,
+  attempts = 6,
+  /** Applied before validation, so whatever it adds is still checked. */
+  refine: (candidate: unknown) => unknown = (candidate) => candidate,
+): z.infer<T> {
   let lastIssue = "unknown";
 
   for (let attempt = 0; attempt < attempts; attempt++) {
@@ -360,7 +376,7 @@ export function synthesize<T extends z.ZodTypeAny>(schema: T, seed: string, atte
       depth: 0,
       rng: createRng(`${seed}#${attempt}`),
     };
-    const candidate = synthesizeValue(schema, ctx);
+    const candidate = refine(synthesizeValue(schema, ctx));
     const parsed = schema.safeParse(candidate);
     if (parsed.success) return parsed.data as z.infer<T>;
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, Field, Input } from "@kiln/ui";
+import { Button, Field, Input, formatDateTime } from "@kiln/ui";
 import { useState } from "react";
 import type { AccountDataSummary, AccountDeletionReceipt } from "../../../../lib/account-data";
 
@@ -35,7 +35,7 @@ export function AccountDataActions({ summary }: { summary: AccountDataSummary })
       <div role="status" style={{ display: "grid", gap: "var(--k-space-3)" }}>
         <p className="k-decision-ok"><strong>Account data deleted.</strong></p>
         <p className="k-panel-meta">
-          Receipt {receipt.receiptId} · {new Date(receipt.deletedAt).toLocaleString()}
+          Receipt {receipt.receiptId} · {formatDateTime(receipt.deletedAt)}
         </p>
         <p className="k-panel-meta">
           Removed {receipt.removed.ventures} ventures, {receipt.removed.runs} runs, {receipt.removed.artifacts} artifacts,

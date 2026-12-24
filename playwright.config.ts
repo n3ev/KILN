@@ -24,13 +24,24 @@ function sharedDatabaseAvailable(): boolean {
 
 if (sharedDatabaseAvailable()) process.env["KILN_E2E_WORKER"] = "1";
 
+/** For machines that ship a Chromium but not the build this Playwright version would download. */
+const executablePath = process.env["KILN_CHROMIUM_PATH"];
+
 export default defineConfig({
   testDir: "./tests/e2e",
   fullyParallel: false,
   workers: 1,
   retries: process.env["CI"] ? 2 : 0,
   reporter: process.env["CI"] ? [["line"], ["html", { open: "never" }]] : "line",
-  expect: { timeout: 10_000, toHaveScreenshot: { animations: "disabled", caret: "hide" } },
+  expect: {
+    timeout: 10_000,
+    // "hide" injects inline styles that can land before React hydrates, and
+    // Next then paints a mismatch badge into the screenshot. Nothing in the
+    // captured views is focused, so there is no caret to hide.
+    // A few edge pixels move between Chromium builds. 50 is far below one
+    // changed word, so real regressions still fail.
+    toHaveScreenshot: { animations: "disabled", caret: "initial", maxDiffPixels: 50 },
+  },
   use: {
     baseURL: "http://127.0.0.1:3101",
     trace: "retain-on-failure",
@@ -40,8 +51,14 @@ export default defineConfig({
     timezoneId: "UTC",
     reducedMotion: "reduce",
     viewport: { width: 1280, height: 900 },
+    // Hinting and subpixel antialiasing come from the host's font settings, so
+    // the same page differs by a few percent of pixels between machines.
+    launchOptions: {
+      args: ["--font-render-hinting=none", "--disable-lcd-text"],
+      ...(executablePath ? { executablePath } : {}),
+    },
   },
-  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
+  projects: [{ name: "chromium", use: devices["Desktop Chrome"] }],
   // Brings up the database, the worker, and the web app — see
   // scripts/e2e-server.sh. The worker is what lets a run created from intake
   // advance at all, which is what the two previously-fixme'd specs need.

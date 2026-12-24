@@ -2,7 +2,8 @@ import { asServiceRole, getDb, rowsOf, type Database } from "@kiln/db";
 import type { DurableJob, JobHandler } from "@kiln/jobs";
 import { sql } from "drizzle-orm";
 import { StripeEvent, type StripeEvent as StripeEventValue } from "./types.js";
-import { promptOneLifecycleHooks, type BillingLifecycleHooks } from "./lifecycle.js";
+import { addCredits, grantWeeklyCredits } from "./credits.js";
+import { beginGrace, pauseForBilling, restoreAfterPayment } from "./dunning.js";
 import { StripeJobPayload } from "./service.js";
 
 function field(object: Record<string, unknown>, key: string): string | undefined {
@@ -23,6 +24,37 @@ function metadata(object: Record<string, unknown>): Record<string, unknown> {
     : {};
 }
 
+function child(value: unknown, key: string | number): unknown {
+  return value !== null && typeof value === "object" ? (value as Record<string | number, unknown>)[key] : undefined;
+}
+
+/** Newer Stripe API versions moved the period onto subscription items. */
+function periodEnd(object: Record<string, unknown>): string | undefined {
+  return seconds(object["current_period_end"])
+    ?? seconds(child(child(child(object["items"], "data"), 0), "current_period_end"));
+}
+
+/** Newer Stripe API versions moved an invoice's subscription under `parent`. */
+function invoiceSubscription(object: Record<string, unknown>): string | undefined {
+  const nested = child(child(object["parent"], "subscription_details"), "subscription");
+  return field(object, "subscription") ?? (typeof nested === "string" ? nested : undefined);
+}
+
+const eventTime = (event: StripeEventValue): Date => new Date(event.created * 1_000);
+
+async function applyStanding(
+  tx: Database,
+  accountId: string,
+  status: string,
+  event: StripeEventValue,
+): Promise<void> {
+  if (status === "active" || status === "trialing") {
+    await restoreAfterPayment(tx, accountId);
+    await grantWeeklyCredits(tx, accountId);
+  }
+  else if (status === "past_due" || status === "unpaid") await beginGrace(tx, accountId, eventTime(event));
+}
+
 async function upsertSubscription(
   tx: Database,
   event: StripeEventValue,
@@ -31,9 +63,8 @@ async function upsertSubscription(
   const meta = metadata(object);
   const accountId = field(meta, "kiln_account_id") ?? field(object, "client_reference_id");
   const planId = field(meta, "kiln_plan_id");
-  const subscriptionId = event.type === "checkout.session.completed"
-    ? field(object, "subscription")
-    : field(object, "id");
+  const checkout = event.type === "checkout.session.completed";
+  const subscriptionId = field(object, checkout ? "subscription" : "id");
   const customerId = field(object, "customer");
 
   if (accountId && customerId) {
@@ -41,82 +72,101 @@ async function upsertSubscription(
   }
   if (!accountId || !planId || !subscriptionId) return accountId;
 
+  // A checkout session's own status describes the session, not the subscription.
   const status = event.type === "customer.subscription.deleted"
     ? "canceled"
-    : field(object, "status") ?? "active";
-  const periodEnd = seconds(object["current_period_end"]);
-  const cancelAt = seconds(object["cancel_at"]);
+    : checkout
+      ? field(object, "payment_status") === "unpaid" ? "incomplete" : "active"
+      : field(object, "status") ?? "active";
 
-  await tx.execute(sql`
+  // Stripe does not promise order. A late event must not undo a newer one.
+  const written = rowsOf<{ id: string }>(await tx.execute(sql`
     INSERT INTO subscriptions
-      (account_id, plan_id, stripe_subscription_id, status, current_period_end, cancel_at)
+      (account_id, plan_id, stripe_subscription_id, status, current_period_end, cancel_at, synced_at)
     VALUES
-      (${accountId}, ${planId}, ${subscriptionId}, ${status}, ${periodEnd ?? null}, ${cancelAt ?? null})
+      (${accountId}, ${planId}, ${subscriptionId}, ${status}, ${periodEnd(object) ?? null},
+       ${seconds(object["cancel_at"]) ?? null}, ${eventTime(event).toISOString()})
     ON CONFLICT (stripe_subscription_id) DO UPDATE SET
       plan_id = EXCLUDED.plan_id,
       status = EXCLUDED.status,
-      current_period_end = EXCLUDED.current_period_end,
-      cancel_at = EXCLUDED.cancel_at
-  `);
-  if (event.type !== "customer.subscription.deleted") {
-    await tx.execute(sql`UPDATE accounts SET plan_id = ${planId}, status = 'active' WHERE id = ${accountId}`);
+      current_period_end = COALESCE(EXCLUDED.current_period_end, subscriptions.current_period_end),
+      cancel_at = EXCLUDED.cancel_at,
+      synced_at = EXCLUDED.synced_at
+    WHERE subscriptions.synced_at IS NULL OR subscriptions.synced_at <= EXCLUDED.synced_at
+    RETURNING id
+  `));
+  if (written.length === 0) return accountId;
+
+  if (status === "canceled") {
+    const others = rowsOf<unknown>(await tx.execute(sql`
+      SELECT 1 FROM subscriptions WHERE account_id = ${accountId} AND status IN ('active', 'trialing', 'past_due')
+      LIMIT 1
+    `));
+    if (others.length > 0) return accountId;
+    // Without a plan the Billing page offers every plan again, so they can return.
+    await tx.execute(sql`UPDATE accounts SET plan_id = NULL WHERE id = ${accountId}`);
+    await pauseForBilling(tx, accountId, eventTime(event));
+    return accountId;
   }
+  if (status === "incomplete" || status === "incomplete_expired") return accountId;
+  await tx.execute(sql`UPDATE accounts SET plan_id = ${planId} WHERE id = ${accountId}`);
+  await applyStanding(tx, accountId, status, event);
   return accountId;
 }
 
 async function updateInvoiceState(tx: Database, event: StripeEventValue): Promise<string | undefined> {
   const object = event.data.object;
   const customerId = field(object, "customer");
-  const subscriptionId = field(object, "subscription");
-  const paid = event.type === "invoice.paid";
-  if (subscriptionId) {
-    await tx.execute(sql`
-      UPDATE subscriptions SET status = ${paid ? "active" : "past_due"}
-      WHERE stripe_subscription_id = ${subscriptionId}
-    `);
-  }
-  if (!customerId) return undefined;
-  const rows = rowsOf<{ id: string }>(
-    await tx.execute(sql`
-      UPDATE accounts SET status = ${paid ? "active" : "past_due"}
-      WHERE stripe_customer_id = ${customerId}
-      RETURNING id
-    `),
-  );
-  return rows[0]?.id;
+  const subscriptionId = invoiceSubscription(object);
+  const status = event.type === "invoice.paid" ? "active" : "past_due";
+  // An invoice without a subscription is a one-off, and says nothing about the plan.
+  if (!customerId || !subscriptionId) return undefined;
+  const account = rowsOf<{ id: string }>(await tx.execute(sql`
+    SELECT id FROM accounts WHERE stripe_customer_id = ${customerId} FOR NO KEY UPDATE
+  `))[0];
+  if (!account) return undefined;
+  const written = rowsOf<{ id: string }>(await tx.execute(sql`
+    UPDATE subscriptions SET status = ${status}, synced_at = ${eventTime(event).toISOString()}
+    WHERE stripe_subscription_id = ${subscriptionId} AND status <> 'canceled'
+      AND (synced_at IS NULL OR synced_at <= ${eventTime(event).toISOString()})
+    RETURNING id
+  `));
+  if (written.length > 0) await applyStanding(tx, account.id, status, event);
+  return account.id;
 }
 
-async function applyEvent(
-  tx: Database,
-  event: StripeEventValue,
-  hooks: BillingLifecycleHooks,
-): Promise<string | undefined> {
-  if (
-    event.type === "checkout.session.completed" ||
-    event.type === "customer.subscription.created" ||
-    event.type === "customer.subscription.updated" ||
-    event.type === "customer.subscription.deleted"
-  ) {
-    const accountId = await upsertSubscription(tx, event);
-    if (event.type !== "checkout.session.completed") await hooks.onSubscriptionChanged(event);
-    return accountId;
+/** Bank debits complete the session unpaid and confirm days later, so only `paid` grants. */
+async function applyTopUp(tx: Database, event: StripeEventValue): Promise<string | undefined> {
+  const object = event.data.object;
+  const meta = metadata(object);
+  const accountId = field(meta, "kiln_account_id");
+  const session = field(object, "id");
+  if (!accountId || !session || field(object, "payment_status") !== "paid") return accountId;
+  await addCredits(tx, accountId, Number(field(meta, "kiln_credit_micros")), "Credit top-up", { source: "topup", session });
+  return accountId;
+}
+
+async function applyEvent(tx: Database, event: StripeEventValue): Promise<string | undefined> {
+  switch (event.type) {
+    case "checkout.session.async_payment_succeeded":
+      return field(event.data.object, "mode") === "payment" ? applyTopUp(tx, event) : undefined;
+    case "checkout.session.completed":
+      return field(event.data.object, "mode") === "payment" ? applyTopUp(tx, event) : upsertSubscription(tx, event);
+    case "customer.subscription.created":
+    case "customer.subscription.updated":
+    case "customer.subscription.deleted":
+      return upsertSubscription(tx, event);
+    case "invoice.paid":
+    case "invoice.payment_failed":
+      return updateInvoiceState(tx, event);
+    default:
+      return undefined;
   }
-  if (event.type === "invoice.paid" || event.type === "invoice.payment_failed") {
-    const accountId = await updateInvoiceState(tx, event);
-    if (event.type === "invoice.paid") await hooks.onInvoicePaid(event);
-    else await hooks.onPaymentFailed(event);
-    return accountId;
-  }
-  if (event.type === "customer.subscription.trial_will_end") {
-    await hooks.onTrialWillEnd(event);
-  }
-  return undefined;
 }
 
 /** Applies one inbox event exactly once; safe to call again after worker retry. */
 export async function processStripeEvent(
   eventId: string,
-  hooks: BillingLifecycleHooks = promptOneLifecycleHooks,
   database?: Database,
 ): Promise<boolean> {
   const db = database ?? (await getDb());
@@ -128,7 +178,7 @@ export async function processStripeEvent(
       if (!row) throw new Error(`Stripe event ${eventId} was not found`);
       if (row.status === "processed") return false;
       const event = StripeEvent.parse(row.payload);
-      const accountId = await applyEvent(tx, event, hooks);
+      const accountId = await applyEvent(tx, event);
       if (accountId) {
         await tx.execute(sql`
           INSERT INTO audit_log (account_id, actor, action, subject_type, subject_id, metadata)
@@ -151,12 +201,11 @@ export async function processStripeEvent(
 }
 
 export function stripeEventJobHandler(
-  hooks: BillingLifecycleHooks = promptOneLifecycleHooks,
   database?: Database,
 ): JobHandler {
   return async (job: DurableJob) => {
     const payload = StripeJobPayload.parse(job.payload);
-    await processStripeEvent(payload.eventId, hooks, database);
+    await processStripeEvent(payload.eventId, database);
   };
 }
 

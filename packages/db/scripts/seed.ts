@@ -2,50 +2,23 @@ import "./load-env.js";
 import { createHash } from "node:crypto";
 import {
   ARTIFACT_SCHEMAS,
-  Entitlements,
   QualityReport,
-  Scope,
   type ArtifactType,
   type QualityGateId,
   type RunEvent,
 } from "@kiln/contracts";
+import { generateDesignTokens } from "@kiln/design-engine";
 import { synthesize } from "@kiln/model-gateway";
 import { sql } from "drizzle-orm";
 import { asServiceRole, closeDb, getDb, rowsOf, type Database } from "../client.js";
+import { DEMO_CONTENT, REJECTED_NOTES, REJECTION_SUMMARY, overlayDemoContent } from "../demo/index.js";
 import { applySchema } from "../migrate.js";
+import { PLANS } from "./seed-plans.js";
+import { seedCosts, seedTrading } from "./seed-trading.js";
 
 const DEMO_ACCOUNT_ID = stableUuid("kiln:demo-account");
 const DEMO_USER_ID = stableUuid("kiln:demo-user");
 const FIXED_INSTANT = "2026-06-01T09:00:00.000Z";
-
-const BUILD_SCOPES = [...Scope.options];
-const PLAYBOOK_IDS = ["physical-shopify", "digital-product", "local-service"];
-const PLANS = [
-  {
-    name: "Founder", priceWeeklyCents: 19_900,
-    entitlements: Entitlements.parse({
-      schemaVersion: 1, "ventures.max": 1, "autonomy.max": "guided", "credits.weekly": 50_000,
-      "model.tier.max": "standard", "playbooks.allowed": PLAYBOOK_IDS, "scopes.granted": BUILD_SCOPES,
-      "support.tier": "community", "handover.included": false, "lane.priority": false,
-    }),
-  },
-  {
-    name: "Operator", priceWeeklyCents: 49_900,
-    entitlements: Entitlements.parse({
-      schemaVersion: 1, "ventures.max": 3, "autonomy.max": "autonomous", "credits.weekly": 200_000,
-      "model.tier.max": "deep", "playbooks.allowed": PLAYBOOK_IDS, "scopes.granted": BUILD_SCOPES,
-      "support.tier": "priority", "handover.included": true, "lane.priority": false,
-    }),
-  },
-  {
-    name: "Studio", priceWeeklyCents: 120_000,
-    entitlements: Entitlements.parse({
-      schemaVersion: 1, "ventures.max": 10, "autonomy.max": "autonomous", "credits.weekly": 750_000,
-      "model.tier.max": "deep", "playbooks.allowed": ["*"], "scopes.granted": BUILD_SCOPES,
-      "support.tier": "dedicated", "handover.included": true, "lane.priority": true,
-    }),
-  },
-] as const;
 
 interface PhaseSeed {
   readonly key: string;
@@ -71,15 +44,17 @@ const FINISH_PHASES: readonly PhaseSeed[] = [
   { key: "operate", title: "Run it", produces: ["operating_digest"] },
 ];
 
+const BUILD_BUDGET_MICROS = 6_500_000;
+
 const ALL_GATES: readonly QualityGateId[] = [
   "product-descriptions", "product-imagery", "no-broken-links", "no-placeholders", "lighthouse",
   "checkout-transacts", "policies-present", "email-authentication", "analytics-purchase-event",
-  "compliance-clear", "positive-contribution-margin",
+  "compliance-clear", "positive-contribution-margin", "brand-tokens-verified",
 ];
 
 const COMPLETED = [
   {
-    name: "Ember & Ash", archetype: "physical" as const, playbookId: "physical-shopify",
+    name: "Ember & Ash", archetype: "physical" as const, playbookId: "physical-shopify" as const, minutes: 86, costScale: 1.24,
     oneLiner: "I want to sell handmade ceramic incense holders to people who value slow rituals.",
     domain: "emberandash.test",
     phases: [
@@ -90,12 +65,12 @@ const COMPLETED = [
     gates: ALL_GATES,
   },
   {
-    name: "Ledger Kit", archetype: "digital" as const, playbookId: "digital-product",
+    name: "Ledger Kit", archetype: "digital" as const, playbookId: "digital-product" as const, minutes: 61, costScale: 0.82,
     oneLiner: "I want to sell a practical Notion operating system for independent designers.",
     domain: "ledgerkit.test", phases: [...COMMON_PHASES, ...FINISH_PHASES], gates: ALL_GATES.filter((gate) => gate !== "product-imagery"),
   },
   {
-    name: "Cogwright", archetype: "service" as const, playbookId: "local-service",
+    name: "Cogwright", archetype: "service" as const, playbookId: "local-service" as const, minutes: 54, costScale: 0.7,
     oneLiner: "I want to run a mobile bicycle repair service around Leeds.",
     domain: "cogwright.test", phases: [...COMMON_PHASES, ...FINISH_PHASES],
     gates: ALL_GATES.filter((gate) => !["product-imagery", "checkout-transacts", "analytics-purchase-event"].includes(gate)),
@@ -136,10 +111,11 @@ function passingQuality(gates: readonly QualityGateId[]): unknown {
   });
 }
 
-async function event(tx: Database, runId: string, payload: RunEvent, actor: "agent" | "human" | "system" = "system") {
+/** `at` spreads a seeded build over its real duration, so replaying it has a rhythm. */
+async function event(tx: Database, runId: string, payload: RunEvent, actor: "agent" | "human" | "system" = "system", at = new Date()) {
   await tx.execute(sql`
-    INSERT INTO run_events (run_id, type, payload, actor)
-    VALUES (${runId}, ${payload.type}, ${JSON.stringify(payload)}::jsonb, ${actor})
+    INSERT INTO run_events (run_id, type, payload, actor, created_at)
+    VALUES (${runId}, ${payload.type}, ${JSON.stringify(payload)}::jsonb, ${actor}, ${at.toISOString()})
   `);
 }
 
@@ -185,7 +161,7 @@ async function seedIdentity(tx: Database, planId: string): Promise<void> {
   }
   await tx.execute(sql`
     INSERT INTO credit_ledger (account_id, delta_micros, kind, reason, metadata)
-    SELECT ${DEMO_ACCOUNT_ID}, 750000000, 'grant', 'seeded weekly Studio credit grant', '{}'::jsonb
+    SELECT ${DEMO_ACCOUNT_ID}, 750000000, 'grant', 'seeded weekly Studio credit grant', '{"source": "plan"}'::jsonb
     WHERE NOT EXISTS (SELECT 1 FROM credit_ledger WHERE account_id = ${DEMO_ACCOUNT_ID} AND kind = 'grant')
   `);
   await tx.execute(sql`
@@ -200,9 +176,9 @@ async function seedIdentity(tx: Database, planId: string): Promise<void> {
 function artifactContent(type: ArtifactType, seed: string, oneLiner: string, gates: readonly QualityGateId[]): unknown {
   if (type === "quality_report") return passingQuality(gates);
   const generated = synthesize(ARTIFACT_SCHEMAS[type], `${seed}:${type}`);
-  return type === "venture_brief"
-    ? ARTIFACT_SCHEMAS.venture_brief.parse({ ...generated, oneLiner })
-    : generated;
+  if (type === "venture_brief") return ARTIFACT_SCHEMAS.venture_brief.parse({ ...generated, oneLiner });
+  if (type === "brand_system") return ARTIFACT_SCHEMAS.brand_system.parse({ ...generated, tokens: generateDesignTokens({ seed }) });
+  return generated;
 }
 
 async function seedCompleted(tx: Database, spec: (typeof COMPLETED)[number]): Promise<void> {
@@ -211,55 +187,72 @@ async function seedCompleted(tx: Database, spec: (typeof COMPLETED)[number]): Pr
   const exists = rowsOf<{ id: string }>(await tx.execute(sql`SELECT id FROM ventures WHERE id = ${ventureId}`))[0];
   if (exists) return;
   const seed = `golden:${spec.playbookId}:v1`;
-  const brief = artifactContent("venture_brief", seed, spec.oneLiner, spec.gates);
+  const demo = DEMO_CONTENT[spec.playbookId];
+  const startedAt = new Date(Date.now() - 95 * 86_400_000);
+  const stepMs = (spec.minutes * 60_000) / (spec.phases.length * 3);
+  let step = 0;
+  const tick = () => new Date(startedAt.getTime() + Math.round(step++ * stepMs));
+  const contentFor = (type: ArtifactType) =>
+    overlayDemoContent(type, demo, spec.name, artifactContent(type, seed, spec.oneLiner, spec.gates));
   await tx.execute(sql`
-    INSERT INTO ventures (id, account_id, name, archetype, status, ownership_mode, brief, primary_domain)
+    INSERT INTO ventures (id, account_id, name, archetype, status, ownership_mode, brief, primary_domain, created_at)
     VALUES (${ventureId}, ${DEMO_ACCOUNT_ID}, ${spec.name}, ${spec.archetype}, 'live', 'managed',
-      ${JSON.stringify(brief)}::jsonb, ${spec.domain})
+      ${JSON.stringify(contentFor("venture_brief"))}::jsonb, ${spec.domain}, ${startedAt.toISOString()})
   `);
   await tx.execute(sql`
     INSERT INTO runs (id, venture_id, playbook_id, playbook_version, status, autonomy, current_phase,
-      budget_micros, spent_micros, seed, sandbox, idempotency_key, started_at, ended_at)
+      budget_micros, spent_micros, seed, sandbox, idempotency_key, started_at, ended_at, created_at)
     VALUES (${runId}, ${ventureId}, ${spec.playbookId}, '1.0.0', 'succeeded', 'guided', 'operate',
-      6500000, 1800000, ${seed}, true, ${`seed:${spec.playbookId}`}, now() - interval '3 days', now() - interval '70 hours')
+      ${BUILD_BUDGET_MICROS}, 0, ${seed}, true, ${`seed:${spec.playbookId}`}, ${startedAt.toISOString()},
+      ${new Date(startedAt.getTime() + spec.minutes * 60_000).toISOString()}, ${startedAt.toISOString()})
   `);
-  await event(tx, runId, { type: "run.started", playbookId: spec.playbookId, playbookVersion: "1.0.0", autonomy: "guided", seed, budgetMicros: 6_500_000 });
+  await event(tx, runId, { type: "run.started", playbookId: spec.playbookId, playbookVersion: "1.0.0", autonomy: "guided", seed, budgetMicros: BUILD_BUDGET_MICROS }, "system", startedAt);
+
+  const insertArtifact = async (type: ArtifactType, version: number, content: unknown, status: "accepted" | "superseded", criticScore: number, at: Date) => {
+    const artifactId = stableUuid(`${runId}:artifact:${type}${version === 1 ? "" : `:v${version}`}`);
+    await tx.execute(sql`
+      INSERT INTO artifacts (id, venture_id, run_id, type, version, parent_id, status, content, content_hash, quality, created_at)
+      VALUES (${artifactId}, ${ventureId}, ${runId}, ${type}, ${version},
+        ${version === 1 ? null : stableUuid(`${runId}:artifact:${type}`)}, ${status}, ${JSON.stringify(content)}::jsonb, ${contentHash(content)},
+        ${JSON.stringify({ degraded: false, overridden: false, criticScore, criticCycles: version, lintPassed: true })}::jsonb, ${at.toISOString()})
+    `);
+    await event(tx, runId, { type: "artifact.written", artifactId: artifactId as never, artifactType: type, version }, "agent", at);
+    return artifactId;
+  };
 
   for (const [order, phase] of spec.phases.entries()) {
     const phaseId = stableUuid(`${runId}:phase:${phase.key}`);
+    const opened = tick();
+    const produced = tick();
+    const closed = tick();
     await tx.execute(sql`
       INSERT INTO phases (id, run_id, key, title, status, order_index, started_at, ended_at)
-      VALUES (${phaseId}, ${runId}, ${phase.key}, ${phase.title}, 'succeeded', ${order}, now() - interval '3 days', now() - interval '70 hours')
+      VALUES (${phaseId}, ${runId}, ${phase.key}, ${phase.title}, 'succeeded', ${order}, ${opened.toISOString()}, ${closed.toISOString()})
     `);
-    await event(tx, runId, { type: "phase.started", phaseId: phaseId as never, key: phase.key, title: phase.title });
+    await event(tx, runId, { type: "phase.started", phaseId: phaseId as never, key: phase.key, title: phase.title }, "system", opened);
     for (const type of phase.produces) {
-      const artifactId = stableUuid(`${runId}:artifact:${type}`);
-      const content = artifactContent(type, seed, spec.oneLiner, spec.gates);
-      await tx.execute(sql`
-        INSERT INTO artifacts (id, venture_id, run_id, type, version, status, content, content_hash, quality)
-        VALUES (${artifactId}, ${ventureId}, ${runId}, ${type}, 1, 'accepted', ${JSON.stringify(content)}::jsonb,
-          ${contentHash(content)}, '{"degraded":false,"overridden":false,"criticScore":5,"criticCycles":1,"lintPassed":true}'::jsonb)
-      `);
-      await event(tx, runId, { type: "artifact.written", artifactId: artifactId as never, artifactType: type, version: 1 }, "agent");
+      const content = contentFor(type);
+      if (type !== "product_catalogue") {
+        await insertArtifact(type, 1, content, "accepted", 5, produced);
+        continue;
+      }
+      // One visible rejection per build. The critic's work is part of what a
+      // customer pays for, and a demo that only shows passes hides it.
+      const draft = { ...(content as Record<string, unknown>), merchandisingNotes: REJECTED_NOTES };
+      const rejectedId = await insertArtifact(type, 1, draft, "superseded", 2.8, opened);
+      await event(tx, runId, { type: "critic.rejected", artifactId: rejectedId as never, cycle: 1, summary: REJECTION_SUMMARY }, "agent", produced);
+      const acceptedId = await insertArtifact(type, 2, content, "accepted", 4.6, produced);
+      await event(tx, runId, { type: "artifact.superseded", artifactId: rejectedId as never, bySupersedingId: acceptedId as never }, "agent", produced);
+      await event(tx, runId, { type: "critic.passed", artifactId: acceptedId as never, cycle: 2 }, "agent", closed);
     }
-    await event(tx, runId, { type: "phase.succeeded", phaseId: phaseId as never });
+    await event(tx, runId, { type: "phase.succeeded", phaseId: phaseId as never }, "system", closed);
   }
-  await event(tx, runId, { type: "quality.evaluated", passed: true, failedGates: [] });
-  await event(tx, runId, { type: "run.succeeded" });
-
-  for (let day = 89; day >= 0; day--) {
-    const orders = Math.max(0, Math.round(3 + Math.sin(day / 5) * 2 + (89 - day) * 0.045));
-    const revenueMicros = orders * (2_800 + (day % 5) * 260) * 10_000;
-    await tx.execute(sql`
-      INSERT INTO metric_snapshots (venture_id, provider, metric_key, ts, value, dimensions, dimensions_hash, currency)
-      VALUES
-        (${ventureId}, 'shopify', 'orders', now() - (${day} * interval '1 day'), ${orders}, '{}'::jsonb, '', 'USD'),
-        (${ventureId}, 'stripe', 'revenue_gross', now() - (${day} * interval '1 day'), ${revenueMicros}, '{}'::jsonb, '', 'USD'),
-        (${ventureId}, 'analytics', 'sessions', now() - (${day} * interval '1 day'), ${orders * 42 + 60}, '{}'::jsonb, '', NULL)
-      ON CONFLICT DO NOTHING
-    `);
-  }
-  console.log(`  + ${spec.name}: ${spec.phases.flatMap((phase) => phase.produces).length} artifacts, 90 metric days`);
+  const finished = tick();
+  await event(tx, runId, { type: "quality.evaluated", passed: true, failedGates: [] }, "system", finished);
+  await event(tx, runId, { type: "run.succeeded" }, "system", finished);
+  await seedCosts(tx, runId, startedAt, spec.costScale);
+  const orders = await seedTrading(tx, ventureId, spec.playbookId, demo);
+  console.log(`  + ${spec.name}: ${spec.phases.flatMap((phase) => phase.produces).length} artifacts, 90 days of trading, ${orders} orders`);
 }
 
 const ASSETS_BY_PLAYBOOK = {

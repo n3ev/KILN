@@ -16,13 +16,14 @@ import type { ChatResult } from "@kiln/model-gateway";
 import type { PhaseDef, Playbook } from "@kiln/playbooks";
 import { formatForRewrite, rubricFor, slopLint } from "@kiln/quality";
 import { contentHash } from "@kiln/tools";
+import { withGeneratedTokens } from "./brand-tokens.js";
 import { assembleContext, appendMemo } from "./context.js";
 import { memoWithAppliedHumanDirectives } from "./directives.js";
 import { proseSegments } from "./prose.js";
 import { evaluatePlaybookQuality } from "./quality-runner.js";
 import { beginModelInvocation, finishModelInvocation } from "./model-tracking.js";
 import type { OrchestratorDeps, RunContextState } from "./runtime-types.js";
-import { emitTracked, runtimeNow, stableRuntimeId } from "./tracking.js";
+import { RunHalted, emitTracked, runtimeNow, stableRuntimeId } from "./tracking.js";
 import { runToolLoop } from "./tool-loop.js";
 
 export const MAX_REPAIR_CYCLES = 3;
@@ -136,10 +137,9 @@ async function generateArtifact(
     invocation.startedAt,
     generated.response,
   );
-  return {
-    run: streamingRun,
-    output: generated.data,
-  };
+  return type === "brand_system"
+    ? withGeneratedTokens(deps, streamingRun, { agentId: agent.id, taskId, output: generated.data, messages: planned.messages })
+    : { run: streamingRun, output: generated.data };
 }
 
 function lintArtifact(type: ArtifactType, output: unknown, cycle: number) {
@@ -358,6 +358,7 @@ export async function runArtifactTask(
 
     throw new CriticRejected(type, MAX_REPAIR_CYCLES, critique);
   } catch (error) {
+    if (error instanceof RunHalted) throw error;
     await deps.emit(
       {
         type: "task.failed",

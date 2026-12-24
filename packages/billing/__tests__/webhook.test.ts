@@ -8,6 +8,7 @@ import { MemoryJobQueue } from "@kiln/jobs";
 import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { MockBillingAdapter } from "../adapters.js";
+import { PLAN_CATALOGUE } from "../plans.js";
 import { processStripeEvent } from "../processor.js";
 import { receiveStripeWebhook } from "../service.js";
 import type { StripeEvent } from "../types.js";
@@ -24,7 +25,7 @@ beforeAll(async () => {
   await asServiceRole(db, async (tx) => {
     await tx.execute(sql`
       INSERT INTO plans (id, name, price_weekly_cents, entitlements)
-      VALUES (${planId}, 'Test', 1000, '{}'::jsonb)
+      VALUES (${planId}, 'Test', 1000, ${JSON.stringify(PLAN_CATALOGUE[0]!.entitlements)}::jsonb)
     `);
     await tx.execute(sql`INSERT INTO accounts (id, name, status) VALUES (${accountId}, 'Billing Test', 'trialing')`);
   });

@@ -1,4 +1,4 @@
-import { Button, Panel, PanelHeader, Stat } from "@kiln/ui";
+import { Button, Panel, PanelHeader, Stat, formatDateTime } from "@kiln/ui";
 import { getAccountDataSummary } from "../../../../lib/account-data";
 import { AccountDataActions } from "./account-data-actions";
 
@@ -16,7 +16,7 @@ export default async function Page() {
       <Panel style={{ marginTop: "var(--k-space-5)" }}>
         <PanelHeader
           title="Portable export"
-          meta="JSON schema v1 · generated from a transactionally consistent tenant view"
+          meta="One JSON file, taken at a single moment so its parts agree"
           action={<Button asChild size="sm" variant="primary"><a href="/api/account/export">Download export</a></Button>}
         />
         <div className="k-grid k-grid-3">
@@ -37,7 +37,7 @@ export default async function Page() {
       <Panel style={{ marginTop: "var(--k-space-5)", borderColor: "color-mix(in oklch, var(--k-critical) 45%, var(--k-border))" }}>
         <PanelHeader
           title="Delete account"
-          meta={`Account ${summary.accountName} · opened ${new Date(summary.createdAt).toLocaleDateString()}`}
+          meta={`Account ${summary.accountName}, opened ${formatDateTime(summary.createdAt)}`}
         />
         <div className="k-panel-body" style={{ display: "grid", gap: "var(--k-space-4)" }}>
           <p style={{ color: "var(--k-text-muted)", maxWidth: "78ch" }}>

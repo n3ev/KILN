@@ -1,4 +1,6 @@
 import { fixtureKey, inputDigest, loadFixture } from "../fixtures.js";
+import { applyToolEvidence } from "../mock-evidence.js";
+import { planToolCalls } from "../mock-planner.js";
 import { createRng } from "../rng.js";
 import { synthesize } from "../synth.js";
 import { synthString } from "../templates.js";
@@ -21,9 +23,11 @@ import type {
  *
  * Order of resolution:
  *   1. A recorded fixture, if one matches (agentId, taskKind, inputDigest).
- *   2. Synthesis from the caller's expected Zod schema, which yields coherent,
- *      schema-valid output for inputs nobody has recorded.
- *   3. If synthesis cannot satisfy the schema, `SyntheticResponseFailure`
+ *   2. For a tool-planning turn, the next step of the agent's scripted plan.
+ *   3. Synthesis from the caller's expected Zod schema, which yields coherent,
+ *      schema-valid output for inputs nobody has recorded. Fields a tool has
+ *      already answered come from that tool's result.
+ *   4. If synthesis cannot satisfy the schema, `SyntheticResponseFailure`
  *      propagates. It is never swallowed and never partially satisfied.
  */
 
@@ -65,13 +69,26 @@ export function createMockProvider(options: MockOptions = {}): ModelProvider {
       inputDigest(req),
     ].join("::");
 
+    const promptTokens = req.messages.reduce((n, m) => n + approximateTokens(m.content), 0);
+
+    if (!req.outputSchema && req.tools) {
+      const toolCalls = planToolCalls(req);
+      const text = toolCalls.length > 0 ? "" : "READY";
+      return {
+        text,
+        toolCalls,
+        finishReason: toolCalls.length > 0 ? "tool-calls" : "stop",
+        usage: { promptTokens, completionTokens: approximateTokens(text) },
+        model: "mock:synthetic",
+        provider: "mock",
+      };
+    }
+
     // Schema-driven synthesis. Throws SyntheticResponseFailure on an
     // unsatisfiable schema — deliberately not caught here.
     const text = req.outputSchema
-      ? JSON.stringify(synthesize(req.outputSchema, seed), null, 2)
+      ? JSON.stringify(synthesize(req.outputSchema, seed, undefined, (value) => applyToolEvidence(req, value)), null, 2)
       : synthString({ key: req.context.taskKind, path: [req.context.taskKind], rng: createRng(seed) });
-
-    const promptTokens = req.messages.reduce((n, m) => n + approximateTokens(m.content), 0);
 
     return {
       text,
