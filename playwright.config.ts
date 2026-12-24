@@ -33,7 +33,10 @@ export default defineConfig({
   workers: 1,
   retries: process.env["CI"] ? 2 : 0,
   reporter: process.env["CI"] ? [["line"], ["html", { open: "never" }]] : "line",
-  expect: { timeout: 10_000, toHaveScreenshot: { animations: "disabled", caret: "hide" } },
+  // The same browser build smooths text slightly differently from one machine to
+  // the next: up to 0.15% of pixels between a workstation and the CI runner. A
+  // different browser build differs by about 0.7%, and that should still fail.
+  expect: { timeout: 10_000, toHaveScreenshot: { animations: "disabled", caret: "hide", maxDiffPixelRatio: 0.0025 } },
   use: {
     baseURL: "http://127.0.0.1:3101",
     trace: "retain-on-failure",
