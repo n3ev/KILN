@@ -1,4 +1,6 @@
 import { BrandSystem, StorefrontBuild } from "@kiln/contracts";
+import { faceWeight } from "@kiln/design-engine";
+import "../app/styles/brand-fonts.css";
 import { sentenceCase } from "../lib/labels";
 import type { ArtifactView } from "../lib/view-contracts";
 import { CatalogueReading } from "./catalogue-reading";
@@ -10,8 +12,8 @@ function BrandSpecimen({ brand }: { brand: BrandSystem }) {
   const { roles } = palette;
   return (
     <div className="k-brand-specimen" style={{ background: roles.background, color: roles.text, borderColor: roles.border }}>
-      <p style={{ fontFamily: `"${typePairing.display.family}", ${typePairing.display.fallbacks.join(", ")}`, fontWeight: 600 }}>{brand.chosenName}</p>
-      <p style={{ fontFamily: `"${typePairing.text.family}", ${typePairing.text.fallbacks.join(", ")}`, color: roles.textMuted }}>{brand.voice.writes[0]}</p>
+      <p style={{ fontFamily: `"${typePairing.display.family}", ${typePairing.display.fallbacks.join(", ")}`, fontWeight: faceWeight(typePairing, "display") }}>{brand.chosenName}</p>
+      <p style={{ fontFamily: `"${typePairing.text.family}", ${typePairing.text.fallbacks.join(", ")}`, fontWeight: faceWeight(typePairing, "text"), color: roles.textMuted }}>{brand.voice.writes[0]}</p>
       <span style={{ background: roles.accent, color: roles.accentText, borderRadius: edges.radii["md"] }}>Main button</span>
     </div>
   );

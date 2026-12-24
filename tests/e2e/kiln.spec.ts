@@ -328,7 +328,7 @@ test("design gallery renders the primitive visual baseline", async ({ page }) =>
   // Taking the screenshot hides carets with inline styles. Before hydration
   // that is a server/client mismatch, and React's error lands in the baseline.
   await page.waitForLoadState("networkidle");
-  await expect(page).toHaveScreenshot("design-gallery.png", { fullPage: true, maxDiffPixels: 3600, maxDiffPixelRatio: 0.001 });
+  await expect(page).toHaveScreenshot("design-gallery.png", { fullPage: true });
 });
 
 for (const venture of completedVentures) {

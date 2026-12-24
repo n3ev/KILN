@@ -20,6 +20,7 @@
     "test:watch": "vitest",
     "test:e2e": "playwright test",
     "eval": "vitest run tests/evals",
+    "fonts:generate": "tsx scripts/brand-fonts.ts",
     "db:generate": "pnpm --filter @kiln/db db:generate",
     "db:push": "pnpm --filter @kiln/db db:push",
     "db:studio": "pnpm --filter @kiln/db db:studio",

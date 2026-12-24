@@ -1,6 +1,8 @@
 import type { CSSProperties } from "react";
 import { demoBuild } from "../../lib/demo-build";
 import type { ReplayStep } from "./build-replay";
+import { faceWeight } from "@kiln/design-engine";
+import "../styles/brand-fonts.css";
 
 const { tokens } = demoBuild;
 const { roles } = tokens.palette;
@@ -27,7 +29,7 @@ export const replaySteps: readonly ReplayStep[] = [
     id: "brand", title: "A brand", by: "Brand director",
     view: (
       <div className="k-replay-shop" style={shop}>
-        <p className="k-replay-name" style={{ fontFamily: face("display") }}>{demoBuild.name}</p>
+        <p className="k-replay-name" style={{ fontFamily: face("display"), fontWeight: faceWeight(tokens.typePairing, "display") }}>{demoBuild.name}</p>
         <div className="k-replay-ramps">{tokens.palette.ramps.map((ramp) => <div key={ramp.name}>{ramp.stops.map((stop) => <i key={stop.step} style={{ background: stop.hex }} />)}</div>)}</div>
         <div className="k-replay-voice"><p>{demoBuild.voice.writes[0]}</p><p style={{ color: roles.textMuted }}><s>{demoBuild.voice.neverWrites[0]}</s></p></div>
       </div>
@@ -56,7 +58,7 @@ export const replaySteps: readonly ReplayStep[] = [
     id: "shop", title: "A product page", by: "Content studio",
     view: lead ? (
       <div className="k-replay-shop" style={shop}>
-        <p className="k-replay-product" style={{ fontFamily: face("display") }}>{lead.title}</p>
+        <p className="k-replay-product" style={{ fontFamily: face("display"), fontWeight: faceWeight(tokens.typePairing, "display") }}>{lead.title}</p>
         <p>{lead.description.split("\n\n")[0]}</p>
         <dl>{lead.facts.map(([label, value]) => <div key={label} style={{ borderColor: roles.border }}><dt style={{ color: roles.textMuted }}>{label}</dt><dd>{value}</dd></div>)}</dl>
         <span className="k-replay-buy" style={{ background: roles.accent, color: roles.accentText, borderRadius: tokens.edges.radii["md"] }}>Add to basket, {lead.price}</span>
