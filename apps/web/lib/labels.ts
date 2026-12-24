@@ -1,5 +1,5 @@
 const PROVIDERS: Readonly<Record<string, string>> = {
-  shopify: "Shopify", stripe: "Stripe", analytics: "Analytics", resend: "Resend", "cal-com": "Cal.com", ads: "Ad accounts", kiln: "KILN",
+  shopify: "Shopify", stripe: "Stripe", analytics: "Analytics", resend: "Resend", "cal-com": "Cal.com", ads: "Ad accounts", github: "GitHub", kiln: "KILN",
 };
 export const providerName = (provider: string): string => PROVIDERS[provider] ?? provider;
 

@@ -155,6 +155,25 @@ test("offline identity disclosure leads through intake into a durable queued run
   );
 });
 
+test("intake keeps a half-written brief through a reload and offers finished samples", async ({ page }) => {
+  await page.goto("/intake");
+  await page.waitForLoadState("networkidle");
+  await page.getByLabel("The business idea").fill(intakeFixture.idea);
+  await page.getByRole("button", { name: "Continue" }).click();
+  await page.getByLabel("Your answer").fill(intakeFixture.answers[0]);
+  await page.keyboard.press("Control+Enter");
+  await expect(page.getByText("Question 2 of 12")).toBeVisible();
+  await page.reload();
+  await expect(page.getByText("Question 2 of 12")).toBeVisible();
+  await expect(page.locator(".k-brief-live")).toContainText(intakeFixture.answers[0]);
+
+  await page.getByRole("button", { name: "Back" }).click();
+  await page.getByRole("button", { name: "Back" }).click();
+  await page.getByRole("button", { name: "Balcony planters" }).click();
+  await expect(page.getByRole("heading", { name: "Build plan" })).toBeVisible();
+  await expect(page.getByText("A shop for physical products.")).toBeVisible();
+});
+
 test("the intake-created run advances through the worker and makes that venture live", async ({ page }) => {
   test.skip(!workerRuns, needsWorker);
   test.setTimeout(420_000);

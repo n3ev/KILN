@@ -1,4 +1,5 @@
 import { Badge, Panel, PanelHeader } from "@kiln/ui";
+import { formatInstant } from "@kiln/ui/format";
 import { rowsOf } from "@kiln/db";
 import { sql } from "drizzle-orm";
 import { z } from "zod";
@@ -45,33 +46,33 @@ export default async function Page() {
     <>
       <h1 className="k-page-title">Account verification</h1>
       <p className="k-page-lede">
-        KILN checks the paying account and restricted-business review queue before any tool can publish live.
-        Sandbox generation remains available while review is pending.
+        Before anything goes live, KILN checks who is paying and whether the business is in a restricted
+        category. You can keep building while a check is open.
       </p>
 
       <Panel style={{ marginTop: "var(--k-space-5)" }}>
         <PanelHeader
           title={view.account_name}
-          meta="The worker re-checks this state immediately before every non-sandbox publish mutation."
-          action={<Badge tone={publishReady ? "positive" : "warning"}>{publishReady ? "publish ready" : "publish paused"}</Badge>}
+          meta="Checked again each time something is about to be published."
+          action={<Badge tone={publishReady ? "positive" : "warning"}>{publishReady ? "can publish" : "publishing paused"}</Badge>}
         />
-        <div className="k-panel-body" style={{ display: "grid", gap: "var(--k-space-4)" }}>
-          <div className="k-row" style={{ padding: 0 }}>
-            <span>Paying-account verification</span>
+        <div>
+          <div className="k-row">
+            <span>Identity of the paying account</span>
             <Badge tone={statusTone[view.kyc_status]}>{view.kyc_status}</Badge>
           </div>
-          <div className="k-row" style={{ padding: 0 }}>
-            <span>Restricted-business reviews</span>
+          <div className="k-row">
+            <span>Restricted category</span>
             <Badge tone={view.pending_reviews > 0 || view.blocked_reviews > 0 ? "warning" : "positive"}>
-              {view.pending_reviews} pending · {view.blocked_reviews} blocked
+              {view.blocked_reviews > 0 ? `${view.blocked_reviews} blocked` : view.pending_reviews > 0 ? `${view.pending_reviews} under review` : "nothing to review"}
             </Badge>
           </div>
           {view.kyc_verified_at ? (
-            <p className="k-panel-meta">Verified {new Date(view.kyc_verified_at).toLocaleString()}.</p>
+            <p className="k-row k-panel-meta">Verified {formatInstant(new Date(view.kyc_verified_at).toISOString())}</p>
           ) : (
             <div className="k-banner k-banner-warning">
-              Hosted identity-provider enrolment is intentionally deferred to the live-integration prompt. The
-              enforcement boundary is active now and fails closed; an operator must complete verification before live publish.
+              Online identity checks are not connected yet. Until an operator verifies this account by hand,
+              nothing can be published live.
             </div>
           )}
         </div>
