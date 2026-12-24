@@ -26,6 +26,7 @@ Written 2026-12-23, after the front-end pass. Everything below runs with no API 
 | Moving assets at handover | Export and the encrypted packet work. The provider transfers themselves need live connectors |
 | Card decline, grace, pause | Dunning is a stub. One e2e test is `fixme` for it |
 | Console across all accounts | A staff identity. Row-level security limits it to one account, correctly |
+| Rare hydration mismatch on artifact pages | React error 418 on 5 of 304 production page loads run six at a time, all under `/artifacts/[artifactId]`. React redraws and nothing visibly breaks. Cause not found; it is not the relative times, which only the server renders |
 | Real recorded builds on the marketing page | A real customer. Do not present the demonstrations as one |
 
 ## Suggested order without keys
